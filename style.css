@@ -1,0 +1,55 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg-deep: #0b1814;
+  --bg-canopy: #142c22;
+  --accent-gold: #f6d365;
+  --accent-mint: #7ef2c2;
+  --border-glow: rgba(126, 242, 194, 0.35);
+  --text-light: #f3fbf7;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at top, var(--bg-canopy) 0%, var(--bg-deep) 75%);
+  color: var(--text-light);
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  overflow: hidden;
+}
+
+.game-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.canvas-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 960px;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid var(--border-glow);
+  box-shadow:
+    0 18px 45px rgba(0, 0, 0, 0.65),
+    0 0 28px rgba(126, 242, 194, 0.16);
+  background-color: #0e2019;
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
