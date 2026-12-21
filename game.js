@@ -1251,6 +1251,9 @@ function renderFairy(ctx, player) {
 
   const hoverY = Math.sin(game.elapsedTime * 4) * 3.5;
   const wingFlap = Math.sin(player.wingPhase) * 0.35;
+  const flightTilt = player.isMoving ? 0.08 : 0;
+  const wandPulse = 0.72 + 0.28 * Math.sin(game.elapsedTime * 5.2);
+  const castBoost = player.castCooldown > 0 ? 1.45 : 1;
 
   ctx.save();
   ctx.translate(player.x, player.y + hoverY);
@@ -1265,13 +1268,14 @@ function renderFairy(ctx, player) {
   ctx.fill();
 
   ctx.scale(player.facing, 1);
+  ctx.rotate(flightTilt);
 
-  // Translucent fluttering fairy wings
+  // Translucent fluttering fairy wings with lavender-mint shimmer
   ctx.save();
   ctx.translate(-6, -4);
   ctx.rotate(-0.35 + wingFlap);
-  ctx.fillStyle = "rgba(190, 255, 240, 0.62)";
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+  ctx.fillStyle = "rgba(190, 255, 240, 0.64)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.ellipse(-10, -8, 13, 7, -0.45, 0, Math.PI * 2);
@@ -1282,6 +1286,11 @@ function renderFairy(ctx, player) {
   ctx.ellipse(-9, 6, 10, 5.5, 0.4, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+
+  ctx.fillStyle = "rgba(216, 180, 254, 0.36)";
+  ctx.beginPath();
+  ctx.ellipse(-10, -8, 7.5, 3.6, -0.45, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 
   // Dress / gown
@@ -1316,7 +1325,7 @@ function renderFairy(ctx, player) {
   ctx.arc(3, -11, 1.3, 0, Math.PI * 2);
   ctx.fill();
 
-  // Glowing wand
+  // Glowing wand & pulsing starlight halo
   ctx.strokeStyle = "#d9b36c";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -1324,10 +1333,29 @@ function renderFairy(ctx, player) {
   ctx.lineTo(18, -6);
   ctx.stroke();
 
-  ctx.fillStyle = "#fff3a6";
+  const wandGlowRadius = (13 + wandPulse * 4) * castBoost;
+  const wandGlow = ctx.createRadialGradient(19, -7, 1, 19, -7, wandGlowRadius);
+  wandGlow.addColorStop(0, "rgba(255, 248, 185, 0.92)");
+  wandGlow.addColorStop(0.45, "rgba(246, 211, 101, 0.45)");
+  wandGlow.addColorStop(1, "rgba(126, 242, 194, 0)");
+  ctx.fillStyle = wandGlow;
   ctx.beginPath();
-  ctx.arc(19, -7, 3.5, 0, Math.PI * 2);
+  ctx.arc(19, -7, wandGlowRadius, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.fillStyle = "#fff8c6";
+  ctx.beginPath();
+  ctx.arc(19, -7, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(19 - 5.5 * wandPulse, -7);
+  ctx.lineTo(19 + 5.5 * wandPulse, -7);
+  ctx.moveTo(19, -7 - 5.5 * wandPulse);
+  ctx.lineTo(19, -7 + 5.5 * wandPulse);
+  ctx.stroke();
 
   ctx.restore();
 }

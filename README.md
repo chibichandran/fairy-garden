@@ -9,6 +9,7 @@ Darkness and drought have drained the magical energy from an enchanted garden. P
 - **Phase 1:** Project setup, responsive 16:9 HTML5 Canvas shell, core game states, and `requestAnimationFrame` ambient firefly loop.
 - **Phase 2:** Fantasy-themed Game Interface including Title Screen, Level Selection (Level 1 Training & Level 2 Challenge), Instructions Panel, live HUD (Level, Score, Plants Restored, Timer), Pause/Restart buttons, Level Complete & Game Over overlays, toggleable Mobile Touch Controls, and playable fairy movement.
 - **Phase 3:** Enchanted Garden Scenery & Props with distinct Level 1 (calm magical garden) and Level 2 (deeper twilight forest) palettes, winding moonlit stepping-stone path, layered fantasy forest trees, pulsing amber & teal mushrooms, and swaying animated wildflowers and ferns.
+- **Phase 4:** Fairy Sparkle Flight Trail Particles & Wand Glow Polish with shimmering pixie-dust flight trails, radial wand-cast bursts, iridescent wing shimmer, gentle flight tilt, and pulsing wand starlight.
 
 ## Controls
 - **Arrow Keys / WASD:** Move fairy
