@@ -196,6 +196,7 @@ const game = {
   droplets: [],
   magicBursts: [],
   flightParticles: [],
+  floatingEffects: [],
   instructionsOpen: false,
   touchControlsEnabled: false,
   lastStatusNote: "",
@@ -449,25 +450,63 @@ function spawnFlightSparkle(x, y, options = {}) {
 /**
  * Spawn a brief sparkle ring and pixie-dust motes when the fairy uses magic.
  */
-function spawnMagicBurst(x, y) {
+function spawnMagicBurst(x, y, options = {}) {
   game.magicBursts.push({
     x,
     y,
     age: 0,
-    duration: 0.45,
-    maxRadius: 46,
+    duration: options.duration || 0.45,
+    maxRadius: options.maxRadius || 46,
+    strokeRgb: options.strokeRgb || "246, 211, 101",
+    fillRgb: options.fillRgb || "126, 242, 194",
   });
 
-  for (let i = 0; i < 8; i += 1) {
-    const angle = (i * Math.PI * 2) / 8 + Math.random() * 0.35;
+  const count = options.particleCount || 8;
+  for (let i = 0; i < count; i += 1) {
+    const angle = (i * Math.PI * 2) / count + Math.random() * 0.35;
     const speed = 35 + Math.random() * 32;
     spawnFlightSparkle(x, y, {
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       size: 2.2 + Math.random() * 1.8,
       duration: 0.45 + Math.random() * 0.2,
+      color: options.particleColor,
     });
   }
+}
+
+/**
+ * Spawn floating score or status text that rises and fades smoothly.
+ */
+function spawnFloatingEffect(x, y, text, color = "#67e8f9") {
+  game.floatingEffects.push({
+    x,
+    y,
+    text,
+    color,
+    age: 0,
+    duration: 0.9,
+  });
+}
+
+/**
+ * Trigger aqua ripple, sparkle burst, and floating score popup on droplet pickup.
+ */
+function spawnDropletCollectEffect(droplet) {
+  spawnMagicBurst(droplet.x, droplet.y, {
+    duration: 0.5,
+    maxRadius: 38,
+    strokeRgb: "103, 232, 249",
+    fillRgb: "56, 189, 248",
+    particleCount: 10,
+    particleColor: "#67e8f9",
+  });
+  spawnFloatingEffect(
+    droplet.x,
+    droplet.y - 12,
+    `+${droplet.energyValue} Energy  +${droplet.scoreValue}`,
+    "#a5f3fc"
+  );
 }
 
 /**
@@ -507,6 +546,7 @@ function startLevel(levelNumber) {
   game.droplets = createLevelDroplets(def.id);
   game.magicBursts = [];
   game.flightParticles = [];
+  game.floatingEffects = [];
   game.instructionsOpen = false;
   game.state = GAME_STATES.PLAYING;
   game.lastStatusNote = `Level ${def.id}: ${def.name}`;
@@ -524,6 +564,7 @@ function returnToTitle() {
   game.droplets = [];
   game.flightParticles = [];
   game.magicBursts = [];
+  game.floatingEffects = [];
   resetInputState();
   selectLevel(game.selectedLevel);
   syncUI();
@@ -846,12 +887,29 @@ function updateDroplets() {
       droplet.collected = true;
       game.magicEnergy += droplet.energyValue;
       game.score += droplet.scoreValue;
+      spawnDropletCollectEffect(droplet);
       collectedAny = true;
     }
   }
 
   if (collectedAny) {
     syncUI();
+  }
+}
+
+/**
+ * Advance and prune rising floating score/status labels.
+ * @param {number} dt
+ */
+function updateFloatingEffects(dt) {
+  for (let i = game.floatingEffects.length - 1; i >= 0; i -= 1) {
+    const fx = game.floatingEffects[i];
+    fx.age += dt;
+    if (fx.age >= fx.duration) {
+      game.floatingEffects.splice(i, 1);
+      continue;
+    }
+    fx.y -= 34 * dt;
   }
 }
 
@@ -883,6 +941,7 @@ function update(dt) {
   }
 
   updateFlightParticles(dt);
+  updateFloatingEffects(dt);
 
   for (let i = game.magicBursts.length - 1; i >= 0; i -= 1) {
     const burst = game.magicBursts[i];
@@ -1375,16 +1434,38 @@ function renderMagicBursts(ctx) {
     const alpha = Math.max(0, 1 - progress);
 
     ctx.save();
-    ctx.strokeStyle = `rgba(246, 211, 101, ${(alpha * 0.85).toFixed(3)})`;
+    ctx.strokeStyle = `rgba(${burst.strokeRgb}, ${(alpha * 0.85).toFixed(3)})`;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(burst.x, burst.y, radius, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = `rgba(126, 242, 194, ${(alpha * 0.32).toFixed(3)})`;
+    ctx.fillStyle = `rgba(${burst.fillRgb}, ${(alpha * 0.32).toFixed(3)})`;
     ctx.beginPath();
     ctx.arc(burst.x, burst.y, radius * 0.55, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  }
+}
+
+/**
+ * Render floating score and energy popups.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderFloatingEffects(ctx) {
+  for (let i = 0; i < game.floatingEffects.length; i += 1) {
+    const fx = game.floatingEffects[i];
+    const progress = fx.age / fx.duration;
+    const alpha = Math.max(0, 1 - progress * progress);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = "center";
+    ctx.font = "bold 14px 'Segoe UI', sans-serif";
+    ctx.fillStyle = "rgba(8, 22, 18, 0.78)";
+    ctx.fillText(fx.text, fx.x + 1, fx.y + 1);
+    ctx.fillStyle = fx.color;
+    ctx.fillText(fx.text, fx.x, fx.y);
     ctx.restore();
   }
 }
@@ -1525,6 +1606,7 @@ function render() {
     renderFlightParticles(ctx);
     renderMagicBursts(ctx);
     renderFairy(ctx, game.player);
+    renderFloatingEffects(ctx);
   }
 }
 
