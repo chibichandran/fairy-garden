@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 4: Fairy Sparkle Flight Trail Particles & Wand Glow Polish
+ * Phase 5: Collectible Magical Water Droplets & Energy Counter
  */
 
 const CONFIG = {
@@ -16,6 +16,7 @@ const CONFIG = {
   PLAYFIELD_PADDING: 28,
   MAX_FLIGHT_PARTICLES: 90,
   TRAIL_SPAWN_INTERVAL: 0.032,
+  DROPLET_RADIUS: 13,
 };
 
 const GAME_STATES = {
@@ -154,6 +155,28 @@ const GARDEN_SCENERY = {
   },
 };
 
+const DROPLET_LAYOUTS = {
+  1: [
+    { x: 270, y: 245 },
+    { x: 355, y: 375 },
+    { x: 485, y: 215 },
+    { x: 615, y: 345 },
+    { x: 745, y: 235 },
+    { x: 825, y: 390 },
+  ],
+  2: [
+    { x: 240, y: 200 },
+    { x: 275, y: 395 },
+    { x: 395, y: 285 },
+    { x: 480, y: 175 },
+    { x: 525, y: 415 },
+    { x: 635, y: 255 },
+    { x: 715, y: 385 },
+    { x: 810, y: 205 },
+    { x: 845, y: 365 },
+  ],
+};
+
 const game = {
   canvas: null,
   ctx: null,
@@ -170,6 +193,7 @@ const game = {
   animationFrameId: null,
   ambientSparkles: [],
   player: null,
+  droplets: [],
   magicBursts: [],
   flightParticles: [],
   instructionsOpen: false,
@@ -225,6 +249,7 @@ function cacheDOMElements() {
     "hudLevelValue",
     "hudScoreValue",
     "hudPlantsValue",
+    "hudEnergyValue",
     "hudTimerValue",
     "touchToggleBtn",
     "pauseBtn",
@@ -317,6 +342,9 @@ function syncUI() {
   }
   if (ui.hudPlantsValue) {
     ui.hudPlantsValue.textContent = `${game.plantsRestored} / ${game.totalPlants}`;
+  }
+  if (ui.hudEnergyValue) {
+    ui.hudEnergyValue.textContent = String(game.magicEnergy);
   }
   if (ui.hudTimerValue) {
     ui.hudTimerValue.textContent = formatTime(game.timeRemaining);
@@ -443,6 +471,27 @@ function spawnMagicBurst(x, y) {
 }
 
 /**
+ * Build collectible water droplets for a level.
+ */
+function createLevelDroplets(levelNumber) {
+  const layout = DROPLET_LAYOUTS[levelNumber] || DROPLET_LAYOUTS[1];
+  const droplets = [];
+  for (let i = 0; i < layout.length; i += 1) {
+    droplets.push({
+      id: i + 1,
+      x: layout[i].x,
+      y: layout[i].y,
+      radius: CONFIG.DROPLET_RADIUS,
+      energyValue: 1,
+      scoreValue: 25,
+      phase: i * 0.9,
+      collected: false,
+    });
+  }
+  return droplets;
+}
+
+/**
  * Start or restart a given level.
  */
 function startLevel(levelNumber) {
@@ -455,6 +504,7 @@ function startLevel(levelNumber) {
   game.totalPlants = def.totalPlants;
   game.timeRemaining = def.timeLimit;
   game.player = createFairyPlayer();
+  game.droplets = createLevelDroplets(def.id);
   game.magicBursts = [];
   game.flightParticles = [];
   game.instructionsOpen = false;
@@ -471,6 +521,7 @@ function startLevel(levelNumber) {
 function returnToTitle() {
   game.state = GAME_STATES.TITLE;
   game.instructionsOpen = false;
+  game.droplets = [];
   game.flightParticles = [];
   game.magicBursts = [];
   resetInputState();
@@ -775,6 +826,36 @@ function updateFlightParticles(dt) {
 }
 
 /**
+ * Check fairy proximity to collectible water droplets and collect once.
+ */
+function updateDroplets() {
+  const { player, droplets } = game;
+  if (!player || !droplets.length) return;
+
+  let collectedAny = false;
+
+  for (let i = 0; i < droplets.length; i += 1) {
+    const droplet = droplets[i];
+    if (droplet.collected) continue;
+
+    const dx = player.x - droplet.x;
+    const dy = player.y - droplet.y;
+    const pickupDistance = player.radius + droplet.radius + 4;
+
+    if (dx * dx + dy * dy <= pickupDistance * pickupDistance) {
+      droplet.collected = true;
+      game.magicEnergy += droplet.energyValue;
+      game.score += droplet.scoreValue;
+      collectedAny = true;
+    }
+  }
+
+  if (collectedAny) {
+    syncUI();
+  }
+}
+
+/**
  * Update game state for the current frame.
  * @param {number} dt - Delta time in seconds since the last frame.
  */
@@ -798,6 +879,7 @@ function update(dt) {
 
   if (game.state === GAME_STATES.PLAYING) {
     updatePlayer(dt);
+    updateDroplets();
   }
 
   updateFlightParticles(dt);
@@ -1183,6 +1265,72 @@ function renderGardenPreview(ctx) {
 }
 
 /**
+ * Render glowing collectible magical water droplets.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderWaterDroplets(ctx) {
+  for (let i = 0; i < game.droplets.length; i += 1) {
+    const d = game.droplets[i];
+    if (d.collected) continue;
+
+    const bobY = Math.sin(game.elapsedTime * 3 + d.phase) * 4;
+    const pulse = 0.65 + 0.35 * Math.sin(game.elapsedTime * 3.8 + d.phase);
+
+    ctx.save();
+    ctx.translate(d.x, d.y + bobY);
+
+    // Aqua magical aura
+    const auraRadius = 22 + pulse * 6;
+    const aura = ctx.createRadialGradient(0, 2, 2, 0, 2, auraRadius);
+    aura.addColorStop(0, "rgba(103, 232, 249, 0.55)");
+    aura.addColorStop(0.55, "rgba(56, 189, 248, 0.22)");
+    aura.addColorStop(1, "rgba(56, 189, 248, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 2, auraRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Teardrop shape
+    const dropGrad = ctx.createLinearGradient(0, -13, 0, 13);
+    dropGrad.addColorStop(0, "#cffafe");
+    dropGrad.addColorStop(0.45, "#67e8f9");
+    dropGrad.addColorStop(1, "#0284c7");
+    ctx.fillStyle = dropGrad;
+    ctx.strokeStyle = "rgba(224, 242, 254, 0.85)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -13);
+    ctx.bezierCurveTo(9, -3, 10, 4, 8, 8);
+    ctx.arc(0, 5, 9, 0.3, Math.PI - 0.3);
+    ctx.bezierCurveTo(-10, 4, -9, -3, 0, -13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner specular highlight
+    ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+    ctx.beginPath();
+    ctx.ellipse(-3, 2, 2.2, 4.2, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tiny orbiting sparkle mote
+    const orbitAngle = game.elapsedTime * 2.6 + d.phase;
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.arc(
+      Math.cos(orbitAngle) * 14,
+      Math.sin(orbitAngle) * 9,
+      1.8,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
+/**
  * Render fairy flight trail sparkles behind the fairy.
  * @param {CanvasRenderingContext2D} ctx
  */
@@ -1373,6 +1521,7 @@ function render() {
 
   if (game.state !== GAME_STATES.TITLE) {
     renderGardenPreview(ctx);
+    renderWaterDroplets(ctx);
     renderFlightParticles(ctx);
     renderMagicBursts(ctx);
     renderFairy(ctx, game.player);
