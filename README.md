@@ -5,6 +5,17 @@ A 2D browser-based fantasy puzzle-adventure game built with HTML5, CSS3, JavaScr
 ## Game Concept
 Darkness and drought have drained the magical energy from an enchanted garden. Play as a tiny guardian fairy who explores the garden, solves environmental puzzles, collects magical water droplets, and restores damaged plants before time runs out.
 
+## Features Implemented
+- **Phase 1:** Project setup, responsive 16:9 HTML5 Canvas shell, core game states, and `requestAnimationFrame` ambient firefly loop.
+- **Phase 2:** Fantasy-themed Game Interface including Title Screen, Level Selection (Level 1 Training & Level 2 Challenge), Instructions Panel, live HUD (Level, Score, Plants Restored, Timer), Pause/Restart buttons, Level Complete & Game Over overlays, and toggleable Mobile Touch Controls.
+
+## Controls
+- **Arrow Keys / WASD:** Move fairy
+- **Spacebar:** Interact / Restore plant
+- **P:** Pause or resume gameplay
+- **Esc:** Close instructions panel
+- **Pad button / Touch devices:** Show or hide on-screen directional pad and Magic button
+
 ## Technology Stack
 - HTML5 (`index.html`)
 - CSS3 (`style.css`)

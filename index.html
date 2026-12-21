@@ -17,6 +17,256 @@
       >
         Your browser does not support the HTML5 Canvas element.
       </canvas>
+
+      <!-- Top HUD (visible during gameplay & pause) -->
+      <header id="hudBar" class="hud-bar is-hidden" aria-label="Game Status">
+        <div class="hud-group">
+          <div class="hud-pill hud-level">
+            <span class="hud-label">Level</span>
+            <span id="hudLevelValue" class="hud-value">1</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Score</span>
+            <span id="hudScoreValue" class="hud-value">0</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Plants</span>
+            <span id="hudPlantsValue" class="hud-value">0 / 3</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Time</span>
+            <span id="hudTimerValue" class="hud-value">Relaxed</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button
+            id="touchToggleBtn"
+            class="btn btn-icon"
+            type="button"
+            title="Toggle On-Screen Controls"
+            aria-label="Toggle On-Screen Controls"
+          >
+            Pad
+          </button>
+          <button
+            id="pauseBtn"
+            class="btn btn-icon"
+            type="button"
+            title="Pause or Resume (P)"
+            aria-label="Pause Game"
+          >
+            Pause
+          </button>
+          <button
+            id="restartBtn"
+            class="btn btn-icon btn-warn"
+            type="button"
+            title="Restart Current Level"
+            aria-label="Restart Level"
+          >
+            Restart
+          </button>
+        </div>
+      </header>
+
+      <!-- Title & Level Select Screen -->
+      <section
+        id="titleScreen"
+        class="overlay-screen"
+        aria-label="Title Screen"
+      >
+        <div class="panel-card title-card">
+          <div class="title-crest" aria-hidden="true">✿</div>
+          <h1 class="game-title">Fairy Garden</h1>
+          <p class="game-subtitle">The Magical Plant Rescue</p>
+          <p class="title-tagline">
+            Gather glowing water droplets, solve enchanted garden puzzles, and bring withered plants back to life.
+          </p>
+
+          <div class="level-selector" role="group" aria-label="Select Level">
+            <button
+              id="selectLevel1Btn"
+              class="level-card is-selected"
+              type="button"
+              data-level="1"
+              aria-pressed="true"
+            >
+              <span class="level-badge">Level 1</span>
+              <span class="level-name">Fairy Garden Training</span>
+              <span class="level-meta">3 Plants • Relaxed Pace</span>
+            </button>
+
+            <button
+              id="selectLevel2Btn"
+              class="level-card"
+              type="button"
+              data-level="2"
+              aria-pressed="false"
+            >
+              <span class="level-badge">Level 2</span>
+              <span class="level-name">Magical Garden Challenge</span>
+              <span class="level-meta">5 Plants • 90s Timer</span>
+            </button>
+          </div>
+
+          <div class="button-row">
+            <button id="startGameBtn" class="btn btn-primary" type="button">
+              Start Game
+            </button>
+            <button id="instructionsBtn" class="btn btn-secondary" type="button">
+              Instructions
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instructions Modal -->
+      <section
+        id="instructionsPanel"
+        class="overlay-screen is-hidden"
+        aria-label="Game Instructions"
+      >
+        <div class="panel-card instructions-card">
+          <h2 class="panel-heading">How to Play</h2>
+
+          <div class="instructions-grid">
+            <div class="instruction-box">
+              <h3>Your Quest</h3>
+              <p>
+                Fly around the enchanted garden to collect magical water droplets, activate puzzle stones, and restore every withered plant.
+              </p>
+            </div>
+
+            <div class="instruction-box">
+              <h3>Controls</h3>
+              <ul class="controls-list">
+                <li><strong>Arrow Keys / WASD:</strong> Move fairy</li>
+                <li><strong>Spacebar:</strong> Interact / Restore plant</li>
+                <li><strong>P:</strong> Pause or resume</li>
+                <li><strong>Touch Pad:</strong> On-screen buttons for mobile</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="button-row">
+            <button id="closeInstructionsBtn" class="btn btn-primary" type="button">
+              Back
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section
+        id="pauseScreen"
+        class="overlay-screen is-hidden"
+        aria-label="Game Paused"
+      >
+        <div class="panel-card compact-card">
+          <h2 class="panel-heading">Garden Paused</h2>
+          <p class="panel-copy">Take a breath among the fireflies.</p>
+          <div class="button-column">
+            <button id="resumeBtn" class="btn btn-primary" type="button">
+              Resume Game
+            </button>
+            <button id="pauseRestartBtn" class="btn btn-secondary" type="button">
+              Restart Level
+            </button>
+            <button id="pauseMenuBtn" class="btn btn-ghost" type="button">
+              Main Menu
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Complete Overlay -->
+      <section
+        id="levelCompleteScreen"
+        class="overlay-screen is-hidden"
+        aria-label="Level Completed"
+      >
+        <div class="panel-card compact-card">
+          <div class="result-badge result-win" aria-hidden="true">✦</div>
+          <h2 id="levelCompleteTitle" class="panel-heading">Garden Restored!</h2>
+          <p id="levelCompleteMessage" class="panel-copy">
+            Every magical plant is glowing with life again.
+          </p>
+          <div class="stats-row">
+            <div class="stat-item">
+              <span class="stat-label">Score</span>
+              <span id="completeScoreValue" class="stat-value">0</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Plants</span>
+              <span id="completePlantsValue" class="stat-value">3 / 3</span>
+            </div>
+          </div>
+          <div class="button-row">
+            <button id="nextLevelBtn" class="btn btn-primary" type="button">
+              Next Level
+            </button>
+            <button id="completeReplayBtn" class="btn btn-secondary" type="button">
+              Play Again
+            </button>
+            <button id="completeMenuBtn" class="btn btn-ghost" type="button">
+              Main Menu
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section
+        id="gameOverScreen"
+        class="overlay-screen is-hidden"
+        aria-label="Game Over"
+      >
+        <div class="panel-card compact-card">
+          <div class="result-badge result-lose" aria-hidden="true">✧</div>
+          <h2 class="panel-heading">Magic Faded!</h2>
+          <p id="gameOverMessage" class="panel-copy">
+            Time ran out before all plants could be rescued.
+          </p>
+          <div class="stats-row">
+            <div class="stat-item">
+              <span class="stat-label">Score</span>
+              <span id="gameOverScoreValue" class="stat-value">0</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Plants</span>
+              <span id="gameOverPlantsValue" class="stat-value">0 / 5</span>
+            </div>
+          </div>
+          <div class="button-row">
+            <button id="playAgainBtn" class="btn btn-primary" type="button">
+              Play Again
+            </button>
+            <button id="gameOverMenuBtn" class="btn btn-ghost" type="button">
+              Main Menu
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mobile Touch Controls -->
+      <div id="mobileControls" class="mobile-controls is-hidden" aria-label="Touch Controls">
+        <div class="dpad" role="group" aria-label="Directional Pad">
+          <button class="dpad-btn dpad-up" type="button" data-dir="up" aria-label="Move Up">▲</button>
+          <button class="dpad-btn dpad-left" type="button" data-dir="left" aria-label="Move Left">◀</button>
+          <button class="dpad-btn dpad-right" type="button" data-dir="right" aria-label="Move Right">▶</button>
+          <button class="dpad-btn dpad-down" type="button" data-dir="down" aria-label="Move Down">▼</button>
+        </div>
+
+        <button
+          id="mobileInteractBtn"
+          class="interact-btn"
+          type="button"
+          aria-label="Interact"
+        >
+          Magic
+        </button>
+      </div>
     </div>
   </main>
 
