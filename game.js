@@ -76,6 +76,24 @@ const GARDEN_SCENERY = {
       { x: 56, y: 472, scale: 0.96, layer: "mid", canopy: "#1e5344", accent: "#7ef2c2" },
       { x: 902, y: 484, scale: 0.98, layer: "mid", canopy: "#254958", accent: "#a78bfa" },
     ],
+    mushrooms: [
+      { x: 122, y: 432, scale: 1.0, glowType: "amber", phase: 0.2 },
+      { x: 248, y: 222, scale: 0.85, glowType: "teal", phase: 1.4 },
+      { x: 430, y: 468, scale: 0.95, glowType: "teal", phase: 2.3 },
+      { x: 695, y: 214, scale: 0.82, glowType: "amber", phase: 3.1 },
+      { x: 836, y: 438, scale: 1.05, glowType: "teal", phase: 4.2 },
+    ],
+    wildflowers: [
+      { x: 145, y: 225, kind: "fern", scale: 0.95, color: "#4ade80", phase: 0.4 },
+      { x: 205, y: 470, kind: "flower", scale: 1.0, color: "#ff7e9d", phase: 0.9 },
+      { x: 318, y: 256, kind: "flower", scale: 0.9, color: "#f6d365", phase: 1.7 },
+      { x: 392, y: 446, kind: "fern", scale: 0.9, color: "#34d399", phase: 2.2 },
+      { x: 515, y: 210, kind: "flower", scale: 0.88, color: "#c4b5fd", phase: 2.8 },
+      { x: 584, y: 472, kind: "flower", scale: 1.05, color: "#7ef2c2", phase: 3.5 },
+      { x: 742, y: 454, kind: "fern", scale: 1.0, color: "#4ade80", phase: 4.1 },
+      { x: 792, y: 238, kind: "flower", scale: 0.92, color: "#ff7e9d", phase: 4.8 },
+      { x: 868, y: 396, kind: "flower", scale: 0.94, color: "#f6d365", phase: 5.4 },
+    ],
   },
   2: {
     palette: {
@@ -112,6 +130,24 @@ const GARDEN_SCENERY = {
       { x: 924, y: 276, scale: 1.1, layer: "mid", canopy: "#253e57", accent: "#7ef2c2" },
       { x: 52, y: 476, scale: 1.0, layer: "mid", canopy: "#2d2555", accent: "#d8b4fe" },
       { x: 908, y: 486, scale: 1.02, layer: "mid", canopy: "#22414e", accent: "#5eead4" },
+    ],
+    mushrooms: [
+      { x: 112, y: 428, scale: 1.06, glowType: "teal", phase: 0.5 },
+      { x: 238, y: 215, scale: 0.9, glowType: "amber", phase: 1.6 },
+      { x: 382, y: 478, scale: 1.0, glowType: "amber", phase: 2.5 },
+      { x: 568, y: 204, scale: 0.86, glowType: "teal", phase: 3.4 },
+      { x: 748, y: 222, scale: 0.92, glowType: "amber", phase: 4.5 },
+      { x: 842, y: 444, scale: 1.08, glowType: "teal", phase: 5.2 },
+    ],
+    wildflowers: [
+      { x: 152, y: 216, kind: "fern", scale: 1.0, color: "#2dd4bf", phase: 0.3 },
+      { x: 192, y: 468, kind: "flower", scale: 1.0, color: "#d8b4fe", phase: 1.0 },
+      { x: 294, y: 454, kind: "fern", scale: 0.92, color: "#38bdf8", phase: 1.6 },
+      { x: 468, y: 214, kind: "flower", scale: 0.92, color: "#f472b6", phase: 2.3 },
+      { x: 536, y: 474, kind: "flower", scale: 1.02, color: "#5eead4", phase: 3.1 },
+      { x: 668, y: 458, kind: "fern", scale: 1.05, color: "#2dd4bf", phase: 3.9 },
+      { x: 774, y: 476, kind: "flower", scale: 0.96, color: "#f6d365", phase: 4.6 },
+      { x: 834, y: 228, kind: "flower", scale: 0.92, color: "#c084fc", phase: 5.1 },
     ],
   },
 };
@@ -869,6 +905,139 @@ function renderGardenPath(ctx, scenery) {
 }
 
 /**
+ * Render softly glowing amber and teal mushrooms with subtle pulsing animation.
+ */
+function renderMushrooms(ctx, scenery) {
+  const { mushrooms } = scenery;
+  if (!mushrooms) return;
+
+  for (let i = 0; i < mushrooms.length; i += 1) {
+    const m = mushrooms[i];
+    const pulse = 0.55 + 0.45 * Math.sin(game.elapsedTime * 2.4 + m.phase);
+    const isAmber = m.glowType === "amber";
+    const glowRgb = isAmber ? "251, 191, 36" : "94, 234, 212";
+    const capColor = isAmber ? "#f59e0b" : "#14b8a6";
+    const spotColor = isAmber ? "#fef3c7" : "#ccfbf1";
+
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.scale(m.scale, m.scale);
+
+    // Pulsing magical halo
+    const haloRadius = 22 + pulse * 8;
+    const halo = ctx.createRadialGradient(0, -8, 2, 0, -8, haloRadius);
+    halo.addColorStop(0, `rgba(${glowRgb}, ${(0.34 + pulse * 0.22).toFixed(3)})`);
+    halo.addColorStop(1, `rgba(${glowRgb}, 0)`);
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, -8, haloRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Stem
+    ctx.fillStyle = "#efe6d8";
+    ctx.beginPath();
+    ctx.moveTo(-4, 6);
+    ctx.quadraticCurveTo(-5, -2, -3, -8);
+    ctx.lineTo(3, -8);
+    ctx.quadraticCurveTo(5, -2, 4, 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing cap
+    ctx.fillStyle = capColor;
+    ctx.beginPath();
+    ctx.arc(0, -7, 13, Math.PI, 0);
+    ctx.quadraticCurveTo(13, -3, 0, -4);
+    ctx.quadraticCurveTo(-13, -3, -13, -7);
+    ctx.fill();
+
+    // Cap spots
+    ctx.fillStyle = spotColor;
+    ctx.beginPath();
+    ctx.arc(-5, -12, 2.1, 0, Math.PI * 2);
+    ctx.arc(4, -14, 1.7, 0, Math.PI * 2);
+    ctx.arc(6, -8.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tiny companion mushroom beside the main one
+    ctx.fillStyle = "#e7ddd0";
+    ctx.fillRect(10, 0, 3, 6);
+    ctx.fillStyle = capColor;
+    ctx.beginPath();
+    ctx.arc(11.5, 0, 5.5, Math.PI, 0);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Render gently swaying animated wildflowers and ferns.
+ */
+function renderWildflowers(ctx, scenery) {
+  const { wildflowers } = scenery;
+  if (!wildflowers) return;
+
+  for (let i = 0; i < wildflowers.length; i += 1) {
+    const item = wildflowers[i];
+    const sway = Math.sin(game.elapsedTime * 1.9 + item.phase) * 0.14;
+
+    ctx.save();
+    ctx.translate(item.x, item.y);
+    ctx.scale(item.scale, item.scale);
+    ctx.rotate(sway);
+
+    if (item.kind === "fern") {
+      ctx.strokeStyle = item.color;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+
+      const fronds = [-0.55, -0.18, 0.2, 0.55];
+      for (let f = 0; f < fronds.length; f += 1) {
+        ctx.save();
+        ctx.rotate(fronds[f]);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(3, -11, 0, -21);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else {
+      // Stem and leaves
+      ctx.strokeStyle = "#4ade80";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 4);
+      ctx.quadraticCurveTo(2, -6, 0, -14);
+      ctx.stroke();
+
+      // Blossom petals
+      ctx.fillStyle = item.color;
+      for (let p = 0; p < 5; p += 1) {
+        const angle = (p * Math.PI * 2) / 5;
+        ctx.beginPath();
+        ctx.arc(
+          Math.cos(angle) * 4.5,
+          -15 + Math.sin(angle) * 4.5,
+          3.1,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+
+      // Glowing flower center
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(0, -15, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
  * Render all enchanted garden scenery layers for the active level.
  */
 function renderGardenScenery(ctx) {
@@ -889,6 +1058,8 @@ function renderGardenScenery(ctx) {
   ctx.restore();
 
   renderGardenPath(ctx, scenery);
+  renderWildflowers(ctx, scenery);
+  renderMushrooms(ctx, scenery);
   renderForestTrees(ctx, scenery);
 }
 
