@@ -39,6 +39,83 @@ const LEVEL_DEFINITIONS = {
   },
 };
 
+const GARDEN_SCENERY = {
+  1: {
+    palette: {
+      skyTop: "#131c33",
+      skyMid: "#1b3938",
+      skyBottom: "#22513d",
+      mist: "rgba(167, 139, 250, 0.16)",
+      farHill: "#17342f",
+      glade: "#21583d",
+      pathRibbon: "rgba(196, 232, 214, 0.16)",
+      stoneBase: "#546e68",
+      stoneHighlight: "rgba(229, 245, 255, 0.45)",
+    },
+    pathPoints: [
+      { x: 95, y: 332, rx: 22, ry: 12, rot: -0.15 },
+      { x: 175, y: 355, rx: 24, ry: 13, rot: 0.1 },
+      { x: 265, y: 374, rx: 25, ry: 13, rot: 0.18 },
+      { x: 360, y: 370, rx: 23, ry: 12, rot: -0.12 },
+      { x: 452, y: 342, rx: 24, ry: 13, rot: -0.24 },
+      { x: 542, y: 308, rx: 22, ry: 12, rot: -0.18 },
+      { x: 635, y: 294, rx: 24, ry: 13, rot: 0.08 },
+      { x: 726, y: 312, rx: 23, ry: 12, rot: 0.22 },
+      { x: 818, y: 344, rx: 25, ry: 13, rot: 0.14 },
+      { x: 896, y: 366, rx: 21, ry: 11, rot: -0.08 },
+    ],
+    trees: [
+      { x: 68, y: 175, scale: 0.85, layer: "back", canopy: "#1e4b45", accent: "#6ee7b7" },
+      { x: 190, y: 148, scale: 0.72, layer: "back", canopy: "#224653", accent: "#a78bfa" },
+      { x: 335, y: 138, scale: 0.68, layer: "back", canopy: "#1c4a40", accent: "#7ef2c2" },
+      { x: 645, y: 142, scale: 0.7, layer: "back", canopy: "#24425a", accent: "#c4b5fd" },
+      { x: 795, y: 150, scale: 0.78, layer: "back", canopy: "#1c4841", accent: "#7ef2c2" },
+      { x: 908, y: 172, scale: 0.88, layer: "back", canopy: "#233f56", accent: "#a78bfa" },
+      { x: 42, y: 265, scale: 1.08, layer: "mid", canopy: "#215a4a", accent: "#86efac" },
+      { x: 922, y: 278, scale: 1.05, layer: "mid", canopy: "#27515a", accent: "#c4b5fd" },
+      { x: 56, y: 472, scale: 0.96, layer: "mid", canopy: "#1e5344", accent: "#7ef2c2" },
+      { x: 902, y: 484, scale: 0.98, layer: "mid", canopy: "#254958", accent: "#a78bfa" },
+    ],
+  },
+  2: {
+    palette: {
+      skyTop: "#171130",
+      skyMid: "#261c46",
+      skyBottom: "#1d3b3c",
+      mist: "rgba(192, 132, 252, 0.22)",
+      farHill: "#1f1d3e",
+      glade: "#1c433b",
+      pathRibbon: "rgba(216, 180, 254, 0.16)",
+      stoneBase: "#574e74",
+      stoneHighlight: "rgba(233, 213, 255, 0.48)",
+    },
+    pathPoints: [
+      { x: 88, y: 315, rx: 22, ry: 12, rot: 0.12 },
+      { x: 172, y: 348, rx: 24, ry: 13, rot: 0.25 },
+      { x: 262, y: 382, rx: 23, ry: 12, rot: 0.14 },
+      { x: 355, y: 392, rx: 24, ry: 13, rot: -0.08 },
+      { x: 446, y: 364, rx: 22, ry: 12, rot: -0.26 },
+      { x: 530, y: 314, rx: 24, ry: 13, rot: -0.3 },
+      { x: 618, y: 274, rx: 23, ry: 12, rot: -0.1 },
+      { x: 710, y: 286, rx: 24, ry: 13, rot: 0.2 },
+      { x: 798, y: 326, rx: 23, ry: 12, rot: 0.26 },
+      { x: 886, y: 354, rx: 22, ry: 11, rot: 0.1 },
+    ],
+    trees: [
+      { x: 58, y: 168, scale: 0.88, layer: "back", canopy: "#2d2354", accent: "#c084fc" },
+      { x: 185, y: 144, scale: 0.75, layer: "back", canopy: "#243456", accent: "#7ef2c2" },
+      { x: 322, y: 134, scale: 0.7, layer: "back", canopy: "#32255b", accent: "#d8b4fe" },
+      { x: 615, y: 136, scale: 0.72, layer: "back", canopy: "#272d59", accent: "#a78bfa" },
+      { x: 775, y: 145, scale: 0.82, layer: "back", canopy: "#2c2254", accent: "#c084fc" },
+      { x: 904, y: 166, scale: 0.9, layer: "back", canopy: "#223b52", accent: "#5eead4" },
+      { x: 38, y: 266, scale: 1.12, layer: "mid", canopy: "#32275c", accent: "#c4b5fd" },
+      { x: 924, y: 276, scale: 1.1, layer: "mid", canopy: "#253e57", accent: "#7ef2c2" },
+      { x: 52, y: 476, scale: 1.0, layer: "mid", canopy: "#2d2555", accent: "#d8b4fe" },
+      { x: 908, y: 486, scale: 1.02, layer: "mid", canopy: "#22414e", accent: "#5eead4" },
+    ],
+  },
+};
+
 const game = {
   canvas: null,
   ctx: null,
@@ -620,26 +697,44 @@ function update(dt) {
 }
 
 /**
+ * Return the active scenery definition for the current or selected level.
+ */
+function getActiveScenery() {
+  const levelId =
+    game.state === GAME_STATES.TITLE ? game.selectedLevel : game.currentLevel;
+  return GARDEN_SCENERY[levelId] || GARDEN_SCENERY[1];
+}
+
+/**
  * Render the enchanted forest background.
  * @param {CanvasRenderingContext2D} ctx
  */
 function renderBackdrop(ctx) {
+  const { palette } = getActiveScenery();
+
   const skyGradient = ctx.createLinearGradient(0, 0, 0, CONFIG.CANVAS_HEIGHT);
-  skyGradient.addColorStop(0, "#102822");
-  skyGradient.addColorStop(0.55, "#193c30");
-  skyGradient.addColorStop(1, "#1e4b36");
+  skyGradient.addColorStop(0, palette.skyTop);
+  skyGradient.addColorStop(0.55, palette.skyMid);
+  skyGradient.addColorStop(1, palette.skyBottom);
   ctx.fillStyle = skyGradient;
   ctx.fillRect(0, 0, CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
 
+  // Soft purple-twilight horizon mist
+  const mistGlow = ctx.createRadialGradient(340, 220, 30, 340, 220, 380);
+  mistGlow.addColorStop(0, palette.mist);
+  mistGlow.addColorStop(1, "rgba(167, 139, 250, 0)");
+  ctx.fillStyle = mistGlow;
+  ctx.fillRect(0, 0, CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
+
   // Soft magical moonlight glow
-  const moonGlow = ctx.createRadialGradient(780, 95, 12, 780, 95, 190);
-  moonGlow.addColorStop(0, "rgba(255, 244, 196, 0.35)");
+  const moonGlow = ctx.createRadialGradient(780, 95, 12, 780, 95, 200);
+  moonGlow.addColorStop(0, "rgba(255, 244, 196, 0.36)");
   moonGlow.addColorStop(1, "rgba(255, 244, 196, 0)");
   ctx.fillStyle = moonGlow;
   ctx.fillRect(0, 0, CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
 
   // Distant rolling garden hills
-  ctx.fillStyle = "#163529";
+  ctx.fillStyle = palette.farHill;
   ctx.beginPath();
   ctx.moveTo(0, 420);
   ctx.quadraticCurveTo(240, 355, 480, 410);
@@ -661,6 +756,143 @@ function renderBackdrop(ctx) {
 }
 
 /**
+ * Draw a single layered fantasy tree.
+ */
+function drawFantasyTree(ctx, tree) {
+  ctx.save();
+  ctx.translate(tree.x, tree.y);
+  ctx.scale(tree.scale, tree.scale);
+  if (tree.layer === "back") {
+    ctx.globalAlpha = 0.72;
+  }
+
+  // Curved mystical trunk
+  ctx.fillStyle = "#3a2838";
+  ctx.beginPath();
+  ctx.moveTo(-11, 28);
+  ctx.quadraticCurveTo(-8, 0, -5, -24);
+  ctx.lineTo(6, -24);
+  ctx.quadraticCurveTo(9, 2, 13, 28);
+  ctx.closePath();
+  ctx.fill();
+
+  // Layered foliage puffs
+  ctx.fillStyle = tree.canopy;
+  ctx.beginPath();
+  ctx.arc(0, -40, 32, 0, Math.PI * 2);
+  ctx.arc(-22, -26, 23, 0, Math.PI * 2);
+  ctx.arc(22, -25, 24, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Magical canopy highlight rim
+  ctx.fillStyle = tree.accent;
+  ctx.globalAlpha *= 0.28;
+  ctx.beginPath();
+  ctx.arc(-6, -48, 19, 0, Math.PI * 2);
+  ctx.arc(14, -36, 13, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/**
+ * Render layered fantasy trees framing the garden perimeter.
+ */
+function renderForestTrees(ctx, scenery) {
+  const { trees } = scenery;
+  for (let i = 0; i < trees.length; i += 1) {
+    if (trees[i].layer === "back") {
+      drawFantasyTree(ctx, trees[i]);
+    }
+  }
+  for (let i = 0; i < trees.length; i += 1) {
+    if (trees[i].layer !== "back") {
+      drawFantasyTree(ctx, trees[i]);
+    }
+  }
+}
+
+/**
+ * Render a winding moonlit stepping-stone garden path.
+ */
+function renderGardenPath(ctx, scenery) {
+  const { pathPoints, palette } = scenery;
+  if (!pathPoints || pathPoints.length < 2) return;
+
+  ctx.save();
+
+  // Soft glowing trail ribbon beneath the stepping stones
+  ctx.strokeStyle = palette.pathRibbon;
+  ctx.lineWidth = 44;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(pathPoints[0].x, pathPoints[0].y);
+  for (let i = 1; i < pathPoints.length; i += 1) {
+    const prev = pathPoints[i - 1];
+    const curr = pathPoints[i];
+    const midX = (prev.x + curr.x) / 2;
+    const midY = (prev.y + curr.y) / 2;
+    ctx.quadraticCurveTo(prev.x, prev.y, midX, midY);
+  }
+  const last = pathPoints[pathPoints.length - 1];
+  ctx.lineTo(last.x, last.y);
+  ctx.stroke();
+
+  // Moonlit stepping stones
+  for (let i = 0; i < pathPoints.length; i += 1) {
+    const stone = pathPoints[i];
+    ctx.save();
+    ctx.translate(stone.x, stone.y);
+    ctx.rotate(stone.rot);
+
+    ctx.fillStyle = "rgba(9, 18, 22, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(2, 3, stone.rx, stone.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = palette.stoneBase;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, stone.rx, stone.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = palette.stoneHighlight;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(-2, -1.5, stone.rx * 0.72, stone.ry * 0.65, 0, Math.PI, Math.PI * 1.9);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Render all enchanted garden scenery layers for the active level.
+ */
+function renderGardenScenery(ctx) {
+  const scenery = getActiveScenery();
+  const { palette } = scenery;
+
+  // Foreground mossy glade
+  ctx.save();
+  ctx.fillStyle = palette.glade;
+  ctx.beginPath();
+  ctx.moveTo(0, 455);
+  ctx.quadraticCurveTo(320, 420, 640, 455);
+  ctx.quadraticCurveTo(810, 472, CONFIG.CANVAS_WIDTH, 442);
+  ctx.lineTo(CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
+  ctx.lineTo(0, CONFIG.CANVAS_HEIGHT);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  renderGardenPath(ctx, scenery);
+  renderForestTrees(ctx, scenery);
+}
+
+/**
  * Draw a rounded rectangle path safely across browsers.
  */
 function traceRoundedRect(ctx, x, y, width, height, radius) {
@@ -677,17 +909,6 @@ function traceRoundedRect(ctx, x, y, width, height, radius) {
  */
 function renderGardenPreview(ctx) {
   ctx.save();
-
-  // Foreground mossy glade
-  ctx.fillStyle = "#20543a";
-  ctx.beginPath();
-  ctx.moveTo(0, 455);
-  ctx.quadraticCurveTo(320, 420, 640, 455);
-  ctx.quadraticCurveTo(810, 472, CONFIG.CANVAS_WIDTH, 442);
-  ctx.lineTo(CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
-  ctx.lineTo(0, CONFIG.CANVAS_HEIGHT);
-  ctx.closePath();
-  ctx.fill();
 
   // Subtle top banner hint that leaves the center playfield open
   ctx.textAlign = "center";
@@ -837,6 +1058,7 @@ function render() {
 
   ctx.clearRect(0, 0, CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
   renderBackdrop(ctx);
+  renderGardenScenery(ctx);
 
   if (game.state !== GAME_STATES.TITLE) {
     renderGardenPreview(ctx);
