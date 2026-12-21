@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 2: Game Interface, Screens, HUD & Interactive Navigation
+ * Phase 4: Fairy Sparkle Flight Trail Particles & Wand Glow Polish
  */
 
 const CONFIG = {
@@ -14,6 +14,8 @@ const CONFIG = {
   PLAYER_RADIUS: 20,
   PLAYFIELD_TOP_MARGIN: 68,
   PLAYFIELD_PADDING: 28,
+  MAX_FLIGHT_PARTICLES: 90,
+  TRAIL_SPAWN_INTERVAL: 0.032,
 };
 
 const GAME_STATES = {
@@ -169,6 +171,7 @@ const game = {
   ambientSparkles: [],
   player: null,
   magicBursts: [],
+  flightParticles: [],
   instructionsOpen: false,
   touchControlsEnabled: false,
   lastStatusNote: "",
@@ -384,13 +387,39 @@ function createFairyPlayer() {
     speed: CONFIG.PLAYER_SPEED,
     facing: 1,
     wingPhase: 0,
+    trailTimer: 0,
     castCooldown: 0,
     isMoving: false,
   };
 }
 
 /**
- * Spawn a brief sparkle ring when the fairy uses magic / interacts.
+ * Spawn a glowing pixie-dust particle for fairy flight or wand casts.
+ */
+function spawnFlightSparkle(x, y, options = {}) {
+  if (game.flightParticles.length >= CONFIG.MAX_FLIGHT_PARTICLES) {
+    game.flightParticles.shift();
+  }
+
+  const palette = ["#7ef2c2", "#f6d365", "#d8b4fe", "#99f6e4"];
+  const color =
+    options.color || palette[Math.floor(Math.random() * palette.length)];
+
+  game.flightParticles.push({
+    x,
+    y,
+    vx: options.vx !== undefined ? options.vx : (Math.random() - 0.5) * 28,
+    vy: options.vy !== undefined ? options.vy : -12 - Math.random() * 18,
+    size: options.size !== undefined ? options.size : 1.8 + Math.random() * 2.2,
+    age: 0,
+    duration: options.duration !== undefined ? options.duration : 0.48 + Math.random() * 0.25,
+    color,
+    twinkle: Math.random() * Math.PI * 2,
+  });
+}
+
+/**
+ * Spawn a brief sparkle ring and pixie-dust motes when the fairy uses magic.
  */
 function spawnMagicBurst(x, y) {
   game.magicBursts.push({
@@ -400,6 +429,17 @@ function spawnMagicBurst(x, y) {
     duration: 0.45,
     maxRadius: 46,
   });
+
+  for (let i = 0; i < 8; i += 1) {
+    const angle = (i * Math.PI * 2) / 8 + Math.random() * 0.35;
+    const speed = 35 + Math.random() * 32;
+    spawnFlightSparkle(x, y, {
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      size: 2.2 + Math.random() * 1.8,
+      duration: 0.45 + Math.random() * 0.2,
+    });
+  }
 }
 
 /**
@@ -416,6 +456,7 @@ function startLevel(levelNumber) {
   game.timeRemaining = def.timeLimit;
   game.player = createFairyPlayer();
   game.magicBursts = [];
+  game.flightParticles = [];
   game.instructionsOpen = false;
   game.state = GAME_STATES.PLAYING;
   game.lastStatusNote = `Level ${def.id}: ${def.name}`;
@@ -430,6 +471,8 @@ function startLevel(levelNumber) {
 function returnToTitle() {
   game.state = GAME_STATES.TITLE;
   game.instructionsOpen = false;
+  game.flightParticles = [];
+  game.magicBursts = [];
   resetInputState();
   selectLevel(game.selectedLevel);
   syncUI();
@@ -687,6 +730,23 @@ function updatePlayer(dt) {
   const wingSpeed = player.isMoving ? 18 : 10;
   player.wingPhase += wingSpeed * dt;
 
+  if (player.isMoving) {
+    player.trailTimer += dt;
+    while (player.trailTimer >= CONFIG.TRAIL_SPAWN_INTERVAL) {
+      player.trailTimer -= CONFIG.TRAIL_SPAWN_INTERVAL;
+      spawnFlightSparkle(
+        player.x - player.facing * 12 + (Math.random() - 0.5) * 10,
+        player.y + 4 + (Math.random() - 0.5) * 10,
+        {
+          vx: -moveX * 26 + (Math.random() - 0.5) * 16,
+          vy: -moveY * 18 - 8 + (Math.random() - 0.5) * 14,
+        }
+      );
+    }
+  } else {
+    player.trailTimer = 0;
+  }
+
   if (player.castCooldown > 0) {
     player.castCooldown = Math.max(0, player.castCooldown - dt);
   }
@@ -694,6 +754,23 @@ function updatePlayer(dt) {
   if (input.interact && player.castCooldown === 0) {
     spawnMagicBurst(player.x + player.facing * 20, player.y - 4);
     player.castCooldown = 0.28;
+  }
+}
+
+/**
+ * Advance and prune fairy flight trail particles.
+ * @param {number} dt
+ */
+function updateFlightParticles(dt) {
+  for (let i = game.flightParticles.length - 1; i >= 0; i -= 1) {
+    const p = game.flightParticles[i];
+    p.age += dt;
+    if (p.age >= p.duration) {
+      game.flightParticles.splice(i, 1);
+      continue;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
   }
 }
 
@@ -722,6 +799,8 @@ function update(dt) {
   if (game.state === GAME_STATES.PLAYING) {
     updatePlayer(dt);
   }
+
+  updateFlightParticles(dt);
 
   for (let i = game.magicBursts.length - 1; i >= 0; i -= 1) {
     const burst = game.magicBursts[i];
@@ -1104,6 +1183,39 @@ function renderGardenPreview(ctx) {
 }
 
 /**
+ * Render fairy flight trail sparkles behind the fairy.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderFlightParticles(ctx) {
+  for (let i = 0; i < game.flightParticles.length; i += 1) {
+    const p = game.flightParticles[i];
+    const lifeRatio = 1 - p.age / p.duration;
+    const twinkle = 0.7 + 0.3 * Math.sin(game.elapsedTime * 16 + p.twinkle);
+    const alpha = Math.max(0, lifeRatio * twinkle);
+    const radius = Math.max(0.5, p.size * (0.45 + 0.55 * lifeRatio));
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (radius > 2) {
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(p.x - radius * 1.4, p.y);
+      ctx.lineTo(p.x + radius * 1.4, p.y);
+      ctx.moveTo(p.x, p.y - radius * 1.4);
+      ctx.lineTo(p.x, p.y + radius * 1.4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+/**
  * Render magic sparkle bursts triggered by Space / Magic button.
  * @param {CanvasRenderingContext2D} ctx
  */
@@ -1233,6 +1345,7 @@ function render() {
 
   if (game.state !== GAME_STATES.TITLE) {
     renderGardenPreview(ctx);
+    renderFlightParticles(ctx);
     renderMagicBursts(ctx);
     renderFairy(ctx, game.player);
   }
