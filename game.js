@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 8: Bloom Animations and Scoring
+ * Phase 9: Puzzles, Levels, Objectives & Final Polish
  */
 
 const CONFIG = {
@@ -21,6 +21,7 @@ const CONFIG = {
   DROPLET_RADIUS: 13,
   PLANT_RADIUS: 22,
   PLANT_INTERACT_RADIUS: 58,
+  CRYSTAL_INTERACT_RADIUS: 56,
 };
 
 const GAME_STATES = {
@@ -224,12 +225,31 @@ const PLANT_LAYOUTS = {
   ],
 };
 
+const PUZZLE_LAYOUTS = {
+  1: {
+    bonusScore: 150,
+    crystals: [
+      { x: 165, y: 225, color: "#7ef2c2", label: "1" },
+      { x: 645, y: 455, color: "#f6d365", label: "2" },
+    ],
+  },
+  2: {
+    bonusScore: 200,
+    crystals: [
+      { x: 205, y: 145, color: "#7ef2c2", label: "1" },
+      { x: 565, y: 455, color: "#f6d365", label: "2" },
+      { x: 865, y: 145, color: "#d8b4fe", label: "3" },
+    ],
+  },
+};
+
 const game = {
   canvas: null,
   ctx: null,
   state: GAME_STATES.TITLE,
   currentLevel: 1,
   selectedLevel: 1,
+  unlockedLevel: 1,
   score: 0,
   magicEnergy: 0,
   plantsRestored: 0,
@@ -242,6 +262,7 @@ const game = {
   player: null,
   obstacles: [],
   plants: [],
+  puzzle: null,
   droplets: [],
   magicBursts: [],
   flightParticles: [],
@@ -300,6 +321,7 @@ function cacheDOMElements() {
     "hudScoreValue",
     "hudPlantsValue",
     "hudEnergyValue",
+    "hudPuzzleValue",
     "hudTimerValue",
     "touchToggleBtn",
     "pauseBtn",
@@ -396,8 +418,18 @@ function syncUI() {
   if (ui.hudEnergyValue) {
     ui.hudEnergyValue.textContent = String(game.magicEnergy);
   }
+  if (ui.hudPuzzleValue && game.puzzle) {
+    ui.hudPuzzleValue.textContent = game.puzzle.completed
+      ? "Solved!"
+      : `${game.puzzle.nextIndex} / ${game.puzzle.crystals.length}`;
+  }
   if (ui.hudTimerValue) {
     ui.hudTimerValue.textContent = formatTime(game.timeRemaining);
+    const isLowTime =
+      game.timeRemaining !== null &&
+      game.timeRemaining > 0 &&
+      game.timeRemaining <= 15;
+    ui.hudTimerValue.classList.toggle("is-low-time", isLowTime);
   }
   if (ui.pauseBtn) {
     ui.pauseBtn.textContent =
@@ -632,13 +664,42 @@ function createLevelPlants(levelNumber) {
 }
 
 /**
- * Start or restart a given level.
+ * Build the crystal sequence puzzle for a level.
  */
-function startLevel(levelNumber) {
+function createLevelPuzzle(levelNumber) {
+  const def = PUZZLE_LAYOUTS[levelNumber] || PUZZLE_LAYOUTS[1];
+  const crystals = [];
+  for (let i = 0; i < def.crystals.length; i += 1) {
+    const c = def.crystals[i];
+    crystals.push({
+      id: i + 1,
+      x: c.x,
+      y: c.y,
+      color: c.color,
+      label: c.label,
+      activated: false,
+      phase: i * 1.3,
+    });
+  }
+  return {
+    crystals,
+    nextIndex: 0,
+    completed: false,
+    rewarded: false,
+    bonusScore: def.bonusScore,
+  };
+}
+
+/**
+ * Start or restart a given level.
+ * @param {number} levelNumber
+ * @param {object} options
+ */
+function startLevel(levelNumber, options = {}) {
   const def = LEVEL_DEFINITIONS[levelNumber] || LEVEL_DEFINITIONS[1];
   game.currentLevel = def.id;
   game.selectedLevel = def.id;
-  game.score = 0;
+  game.score = options.preserveScore ? game.score : 0;
   game.magicEnergy = 0;
   game.plantsRestored = 0;
   game.totalPlants = def.totalPlants;
@@ -646,6 +707,7 @@ function startLevel(levelNumber) {
   game.player = createFairyPlayer();
   game.obstacles = createLevelObstacles(def.id);
   game.plants = createLevelPlants(def.id);
+  game.puzzle = createLevelPuzzle(def.id);
   game.droplets = createLevelDroplets(def.id);
   game.magicBursts = [];
   game.flightParticles = [];
@@ -666,6 +728,7 @@ function returnToTitle() {
   game.instructionsOpen = false;
   game.obstacles = [];
   game.plants = [];
+  game.puzzle = null;
   game.droplets = [];
   game.flightParticles = [];
   game.magicBursts = [];
@@ -747,7 +810,7 @@ function bindUIEvents() {
     ui.nextLevelBtn.addEventListener("click", () => {
       const nextId = game.currentLevel + 1;
       if (LEVEL_DEFINITIONS[nextId]) {
-        startLevel(nextId);
+        startLevel(nextId, { preserveScore: true });
       }
     });
   }
@@ -1065,8 +1128,120 @@ function updatePlayer(dt) {
 
   if (input.interact && player.castCooldown === 0) {
     spawnMagicBurst(player.x + player.facing * 20, player.y - 4);
-    tryRestoreNearbyPlant();
+    const restored = tryRestoreNearbyPlant();
+    if (!restored) {
+      tryActivatePuzzleCrystal();
+    }
     player.castCooldown = 0.28;
+  }
+}
+
+/**
+ * Find the closest crystal in the level's sequence puzzle within interaction range.
+ */
+function findNearestCrystal() {
+  const { player, puzzle } = game;
+  if (!player || !puzzle || puzzle.completed) return null;
+
+  let nearest = null;
+  let nearestDistSq = CONFIG.CRYSTAL_INTERACT_RADIUS * CONFIG.CRYSTAL_INTERACT_RADIUS;
+
+  for (let i = 0; i < puzzle.crystals.length; i += 1) {
+    const crystal = puzzle.crystals[i];
+    if (crystal.activated) continue;
+
+    const dx = player.x - crystal.x;
+    const dy = player.y - crystal.y;
+    const distSq = dx * dx + dy * dy;
+    if (distSq <= nearestDistSq) {
+      nearestDistSq = distSq;
+      nearest = crystal;
+    }
+  }
+
+  return nearest;
+}
+
+/**
+ * Attempt to activate the nearest crystal in sequence (1 -> 2 -> ...).
+ */
+function tryActivatePuzzleCrystal() {
+  const { puzzle } = game;
+  if (!puzzle || puzzle.completed) return false;
+
+  const crystal = findNearestCrystal();
+  if (!crystal) return false;
+
+  const expectedCrystal = puzzle.crystals[puzzle.nextIndex];
+  if (crystal.id === expectedCrystal.id) {
+    crystal.activated = true;
+    puzzle.nextIndex += 1;
+    game.score += 50;
+
+    spawnMagicBurst(crystal.x, crystal.y, {
+      duration: 0.5,
+      maxRadius: 42,
+      strokeRgb: "216, 180, 254",
+      fillRgb: "126, 242, 194",
+      particleCount: 10,
+      particleColor: crystal.color,
+    });
+    spawnFloatingEffect(
+      crystal.x,
+      crystal.y - 24,
+      `+50 Crystal #${crystal.label}!`,
+      crystal.color
+    );
+
+    if (puzzle.nextIndex >= puzzle.crystals.length) {
+      puzzle.completed = true;
+      if (!puzzle.rewarded) {
+        puzzle.rewarded = true;
+        game.score += puzzle.bonusScore;
+        spawnFloatingEffect(
+          crystal.x,
+          crystal.y - 44,
+          `+${puzzle.bonusScore} Puzzle Solved!`,
+          "#f6d365"
+        );
+      }
+    }
+
+    syncUI();
+    return true;
+  }
+
+  // Wrong order: reset sequence and give clear feedback
+  for (let i = 0; i < puzzle.crystals.length; i += 1) {
+    puzzle.crystals[i].activated = false;
+  }
+  puzzle.nextIndex = 0;
+  spawnFloatingEffect(
+    crystal.x,
+    crystal.y - 24,
+    `Wrong order! Need #${puzzle.crystals[0].label}`,
+    "#fda4af"
+  );
+  syncUI();
+  return false;
+}
+
+/**
+ * Check if all level objectives (plants restored + puzzle solved) are complete.
+ */
+function checkLevelObjectives() {
+  if (game.state !== GAME_STATES.PLAYING) return;
+  const allPlantsRestored = game.plantsRestored >= game.totalPlants;
+  const puzzleSolved = !game.puzzle || game.puzzle.completed;
+
+  if (allPlantsRestored && puzzleSolved) {
+    if (game.timeRemaining !== null && game.timeRemaining > 0) {
+      game.score += Math.ceil(game.timeRemaining) * 5;
+    }
+    game.unlockedLevel = Math.max(game.unlockedLevel, game.currentLevel + 1);
+    game.state = GAME_STATES.LEVEL_COMPLETE;
+    resetInputState();
+    syncUI();
   }
 }
 
@@ -1296,6 +1471,23 @@ function update(dt) {
     updatePlayer(dt);
     updateDroplets();
     updatePlants(dt);
+
+    if (game.timeRemaining !== null) {
+      const prevSec = Math.ceil(game.timeRemaining);
+      game.timeRemaining = Math.max(0, game.timeRemaining - dt);
+      const nextSec = Math.ceil(game.timeRemaining);
+      if (nextSec !== prevSec) {
+        syncUI();
+      }
+      if (game.timeRemaining <= 0) {
+        game.state = GAME_STATES.GAME_OVER;
+        resetInputState();
+        syncUI();
+        return;
+      }
+    }
+
+    checkLevelObjectives();
   }
 
   updateFlightParticles(dt);
@@ -1937,6 +2129,92 @@ function renderObstacles(ctx) {
 }
 
 /**
+ * Render the crystal sequence puzzle objects and proximity prompt.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderPuzzle(ctx) {
+  const { puzzle } = game;
+  if (!puzzle) return;
+
+  const nearestCrystal =
+    game.state === GAME_STATES.PLAYING ? findNearestCrystal() : null;
+
+  for (let i = 0; i < puzzle.crystals.length; i += 1) {
+    const c = puzzle.crystals[i];
+    const pulse = 0.65 + 0.35 * Math.sin(game.elapsedTime * 3.4 + c.phase);
+    const bobY = Math.sin(game.elapsedTime * 2.5 + c.phase) * 2.5;
+
+    ctx.save();
+    ctx.translate(c.x, c.y + bobY);
+
+    // Pedestal shadow
+    ctx.fillStyle = "rgba(7, 16, 14, 0.4)";
+    ctx.beginPath();
+    ctx.ellipse(0, 15 - bobY, 14, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glow halo
+    const haloRadius = c.activated ? 26 + pulse * 6 : 16 + pulse * 3;
+    const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, haloRadius);
+    halo.addColorStop(0, c.activated ? c.color : "rgba(180, 200, 220, 0.25)");
+    halo.addColorStop(1, "rgba(126, 242, 194, 0)");
+    ctx.fillStyle = halo;
+    ctx.globalAlpha = c.activated ? 0.55 : 0.3;
+    ctx.beginPath();
+    ctx.arc(0, 0, haloRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Proximity ring
+    if (nearestCrystal && nearestCrystal.id === c.id) {
+      ctx.strokeStyle = "rgba(216, 180, 254, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 21 + pulse * 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Crystal diamond
+    ctx.fillStyle = c.activated ? c.color : "#475569";
+    ctx.strokeStyle = c.activated ? "#ffffff" : "rgba(203, 213, 225, 0.65)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(0, 14);
+    ctx.lineTo(-10, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sequence number label
+    ctx.textAlign = "center";
+    ctx.font = "bold 11px 'Segoe UI', sans-serif";
+    ctx.fillStyle = c.activated ? "#0f172a" : "#e2e8f0";
+    ctx.fillText(c.label, 0, 4);
+
+    // Prompt above nearest unactivated crystal
+    if (nearestCrystal && nearestCrystal.id === c.id) {
+      const prompt = `Space / Magic: Activate #${c.label}`;
+      ctx.font = "600 11px 'Segoe UI', sans-serif";
+      const boxW = Math.max(120, ctx.measureText(prompt).width + 18);
+      ctx.fillStyle = "rgba(10, 26, 20, 0.85)";
+      ctx.beginPath();
+      traceRoundedRect(ctx, -boxW / 2, -40, boxW, 20, 10);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(216, 180, 254, 0.75)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#e9d5ff";
+      ctx.fillText(prompt, 0, -26);
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
  * Render damaged and restored magical plants plus nearby interaction prompts.
  * @param {CanvasRenderingContext2D} ctx
  */
@@ -2373,6 +2651,7 @@ function render() {
   if (game.state !== GAME_STATES.TITLE) {
     renderGardenPreview(ctx);
     renderObstacles(ctx);
+    renderPuzzle(ctx);
     renderPlants(ctx);
     renderWaterDroplets(ctx);
     renderFlightParticles(ctx);

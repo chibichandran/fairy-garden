@@ -14,6 +14,7 @@ Darkness and drought have drained the magical energy from an enchanted garden. P
 - **Phase 6:** Collision Detection Engine & Solid Garden Obstacles featuring axis-aligned bounding-box (AABB) collision detection, smooth per-axis obstacle sliding and anti-stuck separation, garden boundary clamping, and decorative rocks, tree trunks, mossy walls, wooden fences, and flowering bushes across both levels.
 - **Phase 7:** Damaged Magical Plants & Plant Restoration featuring wilted Moon Lotus, Starlight Fern, and Crystal Blossom plants, proximity interaction prompts, energy-gated restoration (`Space` / `Magic`), smooth recovery animations, golden-mint restoration bursts, and HUD progress/score updates.
 - **Phase 8:** Bloom Animations and Scoring featuring explicit `dormant` / `blooming` / `bloomed` states, smooth petal-opening & floating animations, throttled golden bloom sparkles, and one-time `+50 Full Bloom!` bonus scoring integrated into the HUD.
+- **Phase 9:** Puzzles, Levels, Objectives & Polish featuring interactive Crystal Sequence Puzzles (`1 -> 2` in Level 1, `1 -> 2 -> 3` in Level 2), HUD Puzzle progress, Level 2 countdown timer with low-time warning & Game Over detection, automatic Level Complete detection with score preservation into Next Level, and full regression testing.
 
 ## Controls
 - **Arrow Keys / WASD:** Move fairy

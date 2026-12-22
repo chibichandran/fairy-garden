@@ -122,6 +122,14 @@ body {
   color: #67e8f9;
 }
 
+.hud-puzzle .hud-value {
+  color: #d8b4fe;
+}
+
+.hud-value.is-low-time {
+  color: var(--accent-rose);
+}
+
 /* Overlay Screens */
 .overlay-screen {
   position: absolute;
