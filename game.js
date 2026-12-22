@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 5: Collectible Magical Water Droplets & Energy Counter
+ * Phase 6: Collision Detection Engine & Solid Garden Obstacles
  */
 
 const CONFIG = {
@@ -12,6 +12,8 @@ const CONFIG = {
   AMBIENT_SPARKLE_COUNT: 28,
   PLAYER_SPEED: 235,
   PLAYER_RADIUS: 20,
+  PLAYER_HITBOX_HALF_W: 14,
+  PLAYER_HITBOX_HALF_H: 16,
   PLAYFIELD_TOP_MARGIN: 68,
   PLAYFIELD_PADDING: 28,
   MAX_FLIGHT_PARTICLES: 90,
@@ -177,6 +179,28 @@ const DROPLET_LAYOUTS = {
   ],
 };
 
+const OBSTACLE_LAYOUTS = {
+  1: [
+    { x: 185, y: 155, width: 110, height: 26, type: "fence" },
+    { x: 215, y: 395, width: 72, height: 52, type: "rock" },
+    { x: 375, y: 245, width: 68, height: 48, type: "bush" },
+    { x: 485, y: 395, width: 54, height: 58, type: "trunk" },
+    { x: 585, y: 205, width: 105, height: 28, type: "wall" },
+    { x: 745, y: 310, width: 68, height: 48, type: "rock" },
+  ],
+  2: [
+    { x: 130, y: 170, width: 28, height: 95, type: "wall" },
+    { x: 165, y: 390, width: 64, height: 48, type: "bush" },
+    { x: 290, y: 245, width: 26, height: 105, type: "fence" },
+    { x: 375, y: 145, width: 70, height: 50, type: "rock" },
+    { x: 425, y: 375, width: 56, height: 60, type: "trunk" },
+    { x: 510, y: 255, width: 82, height: 28, type: "wall" },
+    { x: 615, y: 390, width: 60, height: 48, type: "bush" },
+    { x: 695, y: 185, width: 72, height: 26, type: "fence" },
+    { x: 765, y: 295, width: 66, height: 48, type: "rock" },
+  ],
+};
+
 const game = {
   canvas: null,
   ctx: null,
@@ -193,6 +217,7 @@ const game = {
   animationFrameId: null,
   ambientSparkles: [],
   player: null,
+  obstacles: [],
   droplets: [],
   magicBursts: [],
   flightParticles: [],
@@ -413,6 +438,8 @@ function createFairyPlayer() {
     x: 160,
     y: 315,
     radius: CONFIG.PLAYER_RADIUS,
+    halfWidth: CONFIG.PLAYER_HITBOX_HALF_W,
+    halfHeight: CONFIG.PLAYER_HITBOX_HALF_H,
     speed: CONFIG.PLAYER_SPEED,
     facing: 1,
     wingPhase: 0,
@@ -531,6 +558,26 @@ function createLevelDroplets(levelNumber) {
 }
 
 /**
+ * Build solid garden obstacles for a level.
+ */
+function createLevelObstacles(levelNumber) {
+  const layout = OBSTACLE_LAYOUTS[levelNumber] || OBSTACLE_LAYOUTS[1];
+  const obstacles = [];
+  for (let i = 0; i < layout.length; i += 1) {
+    obstacles.push({
+      id: i + 1,
+      x: layout[i].x,
+      y: layout[i].y,
+      width: layout[i].width,
+      height: layout[i].height,
+      type: layout[i].type,
+      solid: true,
+    });
+  }
+  return obstacles;
+}
+
+/**
  * Start or restart a given level.
  */
 function startLevel(levelNumber) {
@@ -543,6 +590,7 @@ function startLevel(levelNumber) {
   game.totalPlants = def.totalPlants;
   game.timeRemaining = def.timeLimit;
   game.player = createFairyPlayer();
+  game.obstacles = createLevelObstacles(def.id);
   game.droplets = createLevelDroplets(def.id);
   game.magicBursts = [];
   game.flightParticles = [];
@@ -561,6 +609,7 @@ function startLevel(levelNumber) {
 function returnToTitle() {
   game.state = GAME_STATES.TITLE;
   game.instructionsOpen = false;
+  game.obstacles = [];
   game.droplets = [];
   game.flightParticles = [];
   game.magicBursts = [];
@@ -782,7 +831,124 @@ function createAmbientSparkles(count) {
 }
 
 /**
- * Update fairy player movement, bounds clamping, and magic pulse animation.
+ * Return the axis-aligned collision rectangle for the fairy player.
+ */
+function getPlayerBounds(player) {
+  const halfW = player.halfWidth || CONFIG.PLAYER_HITBOX_HALF_W;
+  const halfH = player.halfHeight || CONFIG.PLAYER_HITBOX_HALF_H;
+  return {
+    x: player.x - halfW,
+    y: player.y - halfH,
+    width: halfW * 2,
+    height: halfH * 2,
+  };
+}
+
+/**
+ * Check whether two axis-aligned rectangles overlap.
+ */
+function rectsOverlap(a, b) {
+  return (
+    a.x < b.x + b.width &&
+    a.x + a.width > b.x &&
+    a.y < b.y + b.height &&
+    a.y + a.height > b.y
+  );
+}
+
+/**
+ * Clamp the fairy inside the playable garden area.
+ */
+function clampPlayerToGardenBounds(player) {
+  const minX = CONFIG.PLAYFIELD_PADDING + player.radius;
+  const maxX = CONFIG.CANVAS_WIDTH - CONFIG.PLAYFIELD_PADDING - player.radius;
+  const minY = CONFIG.PLAYFIELD_TOP_MARGIN + player.radius;
+  const maxY = CONFIG.CANVAS_HEIGHT - CONFIG.PLAYFIELD_PADDING - player.radius;
+
+  player.x = Math.min(Math.max(player.x, minX), maxX);
+  player.y = Math.min(Math.max(player.y, minY), maxY);
+}
+
+/**
+ * Push the fairy out along the minimum overlap axis if overlapping any solid obstacle.
+ */
+function separateFromObstacles(player, obstacles) {
+  if (!obstacles || !obstacles.length) return;
+  const halfW = player.halfWidth || CONFIG.PLAYER_HITBOX_HALF_W;
+  const halfH = player.halfHeight || CONFIG.PLAYER_HITBOX_HALF_H;
+
+  for (let i = 0; i < obstacles.length; i += 1) {
+    const obs = obstacles[i];
+    if (!obs.solid) continue;
+
+    const box = getPlayerBounds(player);
+    if (!rectsOverlap(box, obs)) continue;
+
+    const overlapLeft = box.x + box.width - obs.x;
+    const overlapRight = obs.x + obs.width - box.x;
+    const overlapTop = box.y + box.height - obs.y;
+    const overlapBottom = obs.y + obs.height - box.y;
+    const minOverlap = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+
+    if (minOverlap === overlapLeft) {
+      player.x = obs.x - halfW;
+    } else if (minOverlap === overlapRight) {
+      player.x = obs.x + obs.width + halfW;
+    } else if (minOverlap === overlapTop) {
+      player.y = obs.y - halfH;
+    } else {
+      player.y = obs.y + obs.height + halfH;
+    }
+  }
+}
+
+/**
+ * Move the fairy along X and Y independently and resolve solid obstacle collisions.
+ */
+function movePlayerWithCollisions(player, dx, dy, obstacles) {
+  const halfW = player.halfWidth || CONFIG.PLAYER_HITBOX_HALF_W;
+  const halfH = player.halfHeight || CONFIG.PLAYER_HITBOX_HALF_H;
+
+  if (dx !== 0) {
+    player.x += dx;
+    clampPlayerToGardenBounds(player);
+
+    for (let i = 0; i < obstacles.length; i += 1) {
+      const obs = obstacles[i];
+      if (!obs.solid) continue;
+      if (rectsOverlap(getPlayerBounds(player), obs)) {
+        if (dx > 0) {
+          player.x = obs.x - halfW;
+        } else {
+          player.x = obs.x + obs.width + halfW;
+        }
+      }
+    }
+  }
+
+  if (dy !== 0) {
+    player.y += dy;
+    clampPlayerToGardenBounds(player);
+
+    for (let i = 0; i < obstacles.length; i += 1) {
+      const obs = obstacles[i];
+      if (!obs.solid) continue;
+      if (rectsOverlap(getPlayerBounds(player), obs)) {
+        if (dy > 0) {
+          player.y = obs.y - halfH;
+        } else {
+          player.y = obs.y + obs.height + halfH;
+        }
+      }
+    }
+  }
+
+  separateFromObstacles(player, obstacles);
+  clampPlayerToGardenBounds(player);
+}
+
+/**
+ * Update fairy player movement, collision resolution, bounds clamping, and magic pulse.
  * @param {number} dt
  */
 function updatePlayer(dt) {
@@ -797,8 +963,6 @@ function updatePlayer(dt) {
   if (input.up) moveY -= 1;
   if (input.down) moveY += 1;
 
-  player.isMoving = moveX !== 0 || moveY !== 0;
-
   if (moveX !== 0 && moveY !== 0) {
     moveX *= Math.SQRT1_2;
     moveY *= Math.SQRT1_2;
@@ -808,16 +972,16 @@ function updatePlayer(dt) {
     player.facing = moveX > 0 ? 1 : -1;
   }
 
-  player.x += moveX * player.speed * dt;
-  player.y += moveY * player.speed * dt;
+  const prevX = player.x;
+  const prevY = player.y;
+  const dx = moveX * player.speed * dt;
+  const dy = moveY * player.speed * dt;
 
-  const minX = CONFIG.PLAYFIELD_PADDING + player.radius;
-  const maxX = CONFIG.CANVAS_WIDTH - CONFIG.PLAYFIELD_PADDING - player.radius;
-  const minY = CONFIG.PLAYFIELD_TOP_MARGIN + player.radius;
-  const maxY = CONFIG.CANVAS_HEIGHT - CONFIG.PLAYFIELD_PADDING - player.radius;
+  movePlayerWithCollisions(player, dx, dy, game.obstacles);
 
-  player.x = Math.min(Math.max(player.x, minX), maxX);
-  player.y = Math.min(Math.max(player.y, minY), maxY);
+  const actualDx = player.x - prevX;
+  const actualDy = player.y - prevY;
+  player.isMoving = Math.abs(actualDx) > 0.01 || Math.abs(actualDy) > 0.01;
 
   const wingSpeed = player.isMoving ? 18 : 10;
   player.wingPhase += wingSpeed * dt;
@@ -1324,6 +1488,261 @@ function renderGardenPreview(ctx) {
 }
 
 /**
+ * Draw a large decorative mossy garden rock obstacle.
+ */
+function drawRockObstacle(ctx, obs) {
+  const { x, y, width, height } = obs;
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+
+  ctx.save();
+  // Ground shadow
+  ctx.fillStyle = "rgba(7, 16, 14, 0.42)";
+  ctx.beginPath();
+  ctx.ellipse(cx + 2, y + height - 2, width * 0.48, height * 0.22, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Main stone body
+  const rockGrad = ctx.createLinearGradient(x, y, x, y + height);
+  rockGrad.addColorStop(0, "#758999");
+  rockGrad.addColorStop(0.55, "#4c5f6b");
+  rockGrad.addColorStop(1, "#33424c");
+  ctx.fillStyle = rockGrad;
+  ctx.strokeStyle = "rgba(196, 232, 214, 0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x + 8, y + height - 6);
+  ctx.quadraticCurveTo(x, cy, x + width * 0.22, y + 6);
+  ctx.quadraticCurveTo(cx, y - 3, x + width * 0.78, y + 8);
+  ctx.quadraticCurveTo(x + width, cy, x + width - 6, y + height - 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Mossy top patch & subtle magical rune glint
+  ctx.fillStyle = "#349468";
+  ctx.beginPath();
+  ctx.ellipse(cx - width * 0.12, y + height * 0.26, width * 0.26, height * 0.16, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(167, 243, 208, 0.45)";
+  ctx.beginPath();
+  ctx.arc(cx + width * 0.15, cy + 2, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Draw a solid ancient tree trunk obstacle.
+ */
+function drawTrunkObstacle(ctx, obs) {
+  const { x, y, width, height } = obs;
+  const cx = x + width / 2;
+
+  ctx.save();
+  // Ground shadow
+  ctx.fillStyle = "rgba(7, 16, 14, 0.45)";
+  ctx.beginPath();
+  ctx.ellipse(cx, y + height - 2, width * 0.54, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Trunk & roots
+  const barkGrad = ctx.createLinearGradient(x, y, x + width, y);
+  barkGrad.addColorStop(0, "#472c3c");
+  barkGrad.addColorStop(0.5, "#644151");
+  barkGrad.addColorStop(1, "#392230");
+  ctx.fillStyle = barkGrad;
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y + height - 4);
+  ctx.quadraticCurveTo(x + 10, y + height * 0.55, x + 9, y + 12);
+  ctx.lineTo(x + width - 9, y + 12);
+  ctx.quadraticCurveTo(x + width - 10, y + height * 0.55, x + width - 2, y + height - 4);
+  ctx.closePath();
+  ctx.fill();
+
+  // Bark rings / hollow glow
+  ctx.strokeStyle = "rgba(255, 224, 189, 0.22)";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(cx - 5, y + 18);
+  ctx.quadraticCurveTo(cx - 8, y + height * 0.55, cx - 3, y + height - 10);
+  ctx.stroke();
+
+  // Leafy crown cap at top of trunk
+  ctx.fillStyle = game.currentLevel === 2 ? "#312e81" : "#1f684c";
+  ctx.beginPath();
+  ctx.arc(cx - 12, y + 10, 14, 0, Math.PI * 2);
+  ctx.arc(cx + 12, y + 10, 14, 0, Math.PI * 2);
+  ctx.arc(cx, y + 3, 16, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(126, 242, 194, 0.35)";
+  ctx.beginPath();
+  ctx.arc(cx - 4, y + 1, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Draw a mossy stone garden wall obstacle.
+ */
+function drawWallObstacle(ctx, obs) {
+  const { x, y, width, height } = obs;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(7, 16, 14, 0.42)";
+  ctx.beginPath();
+  traceRoundedRect(ctx, x + 2, y + 4, width, height, 6);
+  ctx.fill();
+
+  const wallGrad = ctx.createLinearGradient(x, y, x, y + height);
+  wallGrad.addColorStop(0, "#6c678a");
+  wallGrad.addColorStop(1, "#3f3b57");
+  ctx.fillStyle = wallGrad;
+  ctx.strokeStyle = "rgba(216, 180, 254, 0.42)";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  traceRoundedRect(ctx, x, y, width, height, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  // Stone block seams
+  ctx.strokeStyle = "rgba(22, 18, 38, 0.45)";
+  ctx.lineWidth = 1.2;
+  if (width >= height) {
+    for (let sx = x + 24; sx < x + width - 10; sx += 26) {
+      ctx.beginPath();
+      ctx.moveTo(sx, y + 2);
+      ctx.lineTo(sx, y + height - 2);
+      ctx.stroke();
+    }
+  } else {
+    for (let sy = y + 22; sy < y + height - 10; sy += 24) {
+      ctx.beginPath();
+      ctx.moveTo(x + 2, sy);
+      ctx.lineTo(x + width - 2, sy);
+      ctx.stroke();
+    }
+  }
+
+  // Moss accent on top edge
+  ctx.fillStyle = "rgba(94, 234, 212, 0.35)";
+  ctx.beginPath();
+  traceRoundedRect(ctx, x + 6, y + 2, Math.max(8, width - 12), 4, 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Draw a rustic wooden garden fence obstacle (horizontal or vertical).
+ */
+function drawFenceObstacle(ctx, obs) {
+  const { x, y, width, height } = obs;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(7, 16, 14, 0.35)";
+  ctx.beginPath();
+  traceRoundedRect(ctx, x + 2, y + 4, width, height, 4);
+  ctx.fill();
+
+  const isHorizontal = width >= height;
+  ctx.fillStyle = "#7c5338";
+  ctx.strokeStyle = "#d9a97c";
+  ctx.lineWidth = 1;
+
+  if (isHorizontal) {
+    // Horizontal rails
+    ctx.fillRect(x, y + 7, width, 4);
+    ctx.fillRect(x, y + height - 9, width, 4);
+
+    // Vertical pickets
+    for (let px = x + 4; px <= x + width - 12; px += 18) {
+      ctx.beginPath();
+      traceRoundedRect(ctx, px, y, 10, height, 3);
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else {
+    // Vertical rails
+    ctx.fillRect(x + 6, y, 4, height);
+    ctx.fillRect(x + width - 10, y, 4, height);
+
+    // Horizontal posts
+    for (let py = y + 4; py <= y + height - 12; py += 18) {
+      ctx.beginPath();
+      traceRoundedRect(ctx, x, py, width, 10, 3);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Draw a lush flowering bush / solid plant obstacle.
+ */
+function drawBushObstacle(ctx, obs) {
+  const { x, y, width, height } = obs;
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(7, 16, 14, 0.38)";
+  ctx.beginPath();
+  ctx.ellipse(cx, y + height - 2, width * 0.48, height * 0.22, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const leafMain = game.currentLevel === 2 ? "#1e5b52" : "#1f6f4a";
+  const leafTop = game.currentLevel === 2 ? "#2dd4bf" : "#4ade80";
+
+  ctx.fillStyle = leafMain;
+  ctx.beginPath();
+  ctx.arc(x + width * 0.28, cy + 3, height * 0.38, 0, Math.PI * 2);
+  ctx.arc(x + width * 0.72, cy + 3, height * 0.38, 0, Math.PI * 2);
+  ctx.arc(cx, cy - 4, height * 0.45, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = leafTop;
+  ctx.globalAlpha = 0.38;
+  ctx.beginPath();
+  ctx.arc(cx - 8, cy - 8, height * 0.24, 0, Math.PI * 2);
+  ctx.arc(cx + 10, cy - 3, height * 0.18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // Tiny blossoms on the bush
+  const blossomColor = game.currentLevel === 2 ? "#d8b4fe" : "#ff7e9d";
+  ctx.fillStyle = blossomColor;
+  ctx.beginPath();
+  ctx.arc(cx - 12, cy - 2, 3, 0, Math.PI * 2);
+  ctx.arc(cx + 6, cy - 9, 2.8, 0, Math.PI * 2);
+  ctx.arc(cx + 14, cy + 5, 2.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Render all solid garden obstacles for the active level.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderObstacles(ctx) {
+  for (let i = 0; i < game.obstacles.length; i += 1) {
+    const obs = game.obstacles[i];
+    if (obs.type === "rock") {
+      drawRockObstacle(ctx, obs);
+    } else if (obs.type === "trunk") {
+      drawTrunkObstacle(ctx, obs);
+    } else if (obs.type === "wall") {
+      drawWallObstacle(ctx, obs);
+    } else if (obs.type === "fence") {
+      drawFenceObstacle(ctx, obs);
+    } else {
+      drawBushObstacle(ctx, obs);
+    }
+  }
+}
+
+/**
  * Render glowing collectible magical water droplets.
  * @param {CanvasRenderingContext2D} ctx
  */
@@ -1602,6 +2021,7 @@ function render() {
 
   if (game.state !== GAME_STATES.TITLE) {
     renderGardenPreview(ctx);
+    renderObstacles(ctx);
     renderWaterDroplets(ctx);
     renderFlightParticles(ctx);
     renderMagicBursts(ctx);
