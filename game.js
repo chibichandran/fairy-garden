@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 6: Collision Detection Engine & Solid Garden Obstacles
+ * Phase 7: Damaged Magical Plants & Plant Restoration
  */
 
 const CONFIG = {
@@ -19,6 +19,8 @@ const CONFIG = {
   MAX_FLIGHT_PARTICLES: 90,
   TRAIL_SPAWN_INTERVAL: 0.032,
   DROPLET_RADIUS: 13,
+  PLANT_RADIUS: 22,
+  PLANT_INTERACT_RADIUS: 58,
 };
 
 const GAME_STATES = {
@@ -201,6 +203,21 @@ const OBSTACLE_LAYOUTS = {
   ],
 };
 
+const PLANT_LAYOUTS = {
+  1: [
+    { x: 295, y: 315, type: "lotus", name: "Moon Lotus", energyCost: 1, scoreValue: 100 },
+    { x: 540, y: 280, type: "fern", name: "Starlight Fern", energyCost: 1, scoreValue: 100 },
+    { x: 685, y: 415, type: "blossom", name: "Crystal Blossom", energyCost: 1, scoreValue: 100 },
+  ],
+  2: [
+    { x: 215, y: 295, type: "lotus", name: "Moon Lotus", energyCost: 1, scoreValue: 120 },
+    { x: 355, y: 435, type: "fern", name: "Starlight Fern", energyCost: 1, scoreValue: 120 },
+    { x: 465, y: 285, type: "blossom", name: "Crystal Blossom", energyCost: 1, scoreValue: 120 },
+    { x: 675, y: 315, type: "lotus", name: "Twilight Lotus", energyCost: 1, scoreValue: 120 },
+    { x: 865, y: 265, type: "blossom", name: "Aurora Blossom", energyCost: 1, scoreValue: 120 },
+  ],
+};
+
 const game = {
   canvas: null,
   ctx: null,
@@ -218,6 +235,7 @@ const game = {
   ambientSparkles: [],
   player: null,
   obstacles: [],
+  plants: [],
   droplets: [],
   magicBursts: [],
   flightParticles: [],
@@ -578,6 +596,31 @@ function createLevelObstacles(levelNumber) {
 }
 
 /**
+ * Build damaged magical plants for a level.
+ */
+function createLevelPlants(levelNumber) {
+  const layout = PLANT_LAYOUTS[levelNumber] || PLANT_LAYOUTS[1];
+  const plants = [];
+  for (let i = 0; i < layout.length; i += 1) {
+    const item = layout[i];
+    plants.push({
+      id: i + 1,
+      x: item.x,
+      y: item.y,
+      radius: CONFIG.PLANT_RADIUS,
+      type: item.type,
+      name: item.name,
+      energyCost: item.energyCost,
+      scoreValue: item.scoreValue,
+      restored: false,
+      restoreProgress: 0,
+      phase: i * 1.1,
+    });
+  }
+  return plants;
+}
+
+/**
  * Start or restart a given level.
  */
 function startLevel(levelNumber) {
@@ -591,6 +634,7 @@ function startLevel(levelNumber) {
   game.timeRemaining = def.timeLimit;
   game.player = createFairyPlayer();
   game.obstacles = createLevelObstacles(def.id);
+  game.plants = createLevelPlants(def.id);
   game.droplets = createLevelDroplets(def.id);
   game.magicBursts = [];
   game.flightParticles = [];
@@ -610,6 +654,7 @@ function returnToTitle() {
   game.state = GAME_STATES.TITLE;
   game.instructionsOpen = false;
   game.obstacles = [];
+  game.plants = [];
   game.droplets = [];
   game.flightParticles = [];
   game.magicBursts = [];
@@ -1009,7 +1054,87 @@ function updatePlayer(dt) {
 
   if (input.interact && player.castCooldown === 0) {
     spawnMagicBurst(player.x + player.facing * 20, player.y - 4);
+    tryRestoreNearbyPlant();
     player.castCooldown = 0.28;
+  }
+}
+
+/**
+ * Find the closest damaged (unrestored) plant within interaction range.
+ */
+function findNearestDamagedPlant() {
+  const { player, plants } = game;
+  if (!player || !plants.length) return null;
+
+  let nearest = null;
+  let nearestDistSq = CONFIG.PLANT_INTERACT_RADIUS * CONFIG.PLANT_INTERACT_RADIUS;
+
+  for (let i = 0; i < plants.length; i += 1) {
+    const plant = plants[i];
+    if (plant.restored) continue;
+
+    const dx = player.x - plant.x;
+    const dy = player.y - plant.y;
+    const distSq = dx * dx + dy * dy;
+    if (distSq <= nearestDistSq) {
+      nearestDistSq = distSq;
+      nearest = plant;
+    }
+  }
+
+  return nearest;
+}
+
+/**
+ * Attempt to restore the nearest damaged plant using collected magic energy.
+ */
+function tryRestoreNearbyPlant() {
+  const plant = findNearestDamagedPlant();
+  if (!plant || plant.restored) return false;
+
+  if (game.magicEnergy < plant.energyCost) {
+    spawnFloatingEffect(
+      plant.x,
+      plant.y - 24,
+      `Need ${plant.energyCost} Energy!`,
+      "#fda4af"
+    );
+    return false;
+  }
+
+  plant.restored = true;
+  game.magicEnergy -= plant.energyCost;
+  game.plantsRestored += 1;
+  game.score += plant.scoreValue;
+
+  spawnMagicBurst(plant.x, plant.y - 6, {
+    duration: 0.65,
+    maxRadius: 56,
+    strokeRgb: "126, 242, 194",
+    fillRgb: "246, 211, 101",
+    particleCount: 14,
+    particleColor: "#f6d365",
+  });
+  spawnFloatingEffect(
+    plant.x,
+    plant.y - 28,
+    `+${plant.scoreValue} Restored!`,
+    "#7ef2c2"
+  );
+  syncUI();
+  return true;
+}
+
+/**
+ * Smoothly animate plant recovery transitions.
+ * @param {number} dt
+ */
+function updatePlants(dt) {
+  for (let i = 0; i < game.plants.length; i += 1) {
+    const plant = game.plants[i];
+    if (plant.restored && plant.restoreProgress < 1) {
+      plant.restoreProgress = Math.min(1, plant.restoreProgress + dt * 1.4);
+    }
   }
 }
 
@@ -1102,6 +1227,7 @@ function update(dt) {
   if (game.state === GAME_STATES.PLAYING) {
     updatePlayer(dt);
     updateDroplets();
+    updatePlants(dt);
   }
 
   updateFlightParticles(dt);
@@ -1743,6 +1869,151 @@ function renderObstacles(ctx) {
 }
 
 /**
+ * Render damaged and restored magical plants plus nearby interaction prompts.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderPlants(ctx) {
+  const nearestDamaged =
+    game.state === GAME_STATES.PLAYING ? findNearestDamagedPlant() : null;
+
+  for (let i = 0; i < game.plants.length; i += 1) {
+    const plant = game.plants[i];
+    const t = plant.restoreProgress;
+    const isHealthy = plant.restored;
+    const pulse = 0.65 + 0.35 * Math.sin(game.elapsedTime * 3.2 + plant.phase);
+    const droop = (1 - t) * 0.28;
+
+    ctx.save();
+    ctx.translate(plant.x, plant.y);
+
+    // Ground shadow
+    ctx.fillStyle = "rgba(7, 16, 14, 0.38)";
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 18, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Healthy magical aura
+    if (t > 0.05) {
+      const auraRadius = (26 + pulse * 8) * t;
+      const aura = ctx.createRadialGradient(0, -4, 3, 0, -4, auraRadius);
+      aura.addColorStop(0, `rgba(126, 242, 194, ${(0.42 * t).toFixed(3)})`);
+      aura.addColorStop(1, "rgba(126, 242, 194, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, -4, auraRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Highlight ring when fairy is in interaction range
+    if (nearestDamaged && nearestDamaged.id === plant.id) {
+      ctx.strokeStyle =
+        game.magicEnergy >= plant.energyCost
+          ? "rgba(246, 211, 101, 0.85)"
+          : "rgba(253, 164, 175, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 2, 26 + pulse * 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Stem & leaves (droop when damaged, upright when restored)
+    ctx.save();
+    ctx.rotate(droop);
+    ctx.strokeStyle = isHealthy ? "#34d399" : "#6b5e57";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, 12);
+    ctx.quadraticCurveTo(-3 * (1 - t), 0, 0, -10);
+    ctx.stroke();
+
+    // Side leaves
+    ctx.fillStyle = isHealthy ? "#10b981" : "#5c534c";
+    ctx.beginPath();
+    ctx.ellipse(-8, 4, 7, 3.2, -0.5 + droop, 0, Math.PI * 2);
+    ctx.ellipse(8, 3, 7, 3.2, 0.5 + droop, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Plant head by type
+    if (plant.type === "lotus") {
+      const petalColor = isHealthy ? "#67e8f9" : "#7c6f78";
+      const coreColor = isHealthy ? "#fef08a" : "#9ca3af";
+      for (let p = -1; p <= 1; p += 1) {
+        ctx.fillStyle = petalColor;
+        ctx.beginPath();
+        ctx.ellipse(p * 7, -12, 6, 10 * (0.72 + 0.28 * t), p * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = coreColor;
+      ctx.beginPath();
+      ctx.arc(0, -13, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (plant.type === "fern") {
+      const frondColor = isHealthy ? "#7ef2c2" : "#6d655e";
+      ctx.strokeStyle = frondColor;
+      ctx.lineWidth = 2.4;
+      const angles = [-0.65, -0.22, 0.22, 0.65];
+      for (let f = 0; f < angles.length; f += 1) {
+        ctx.save();
+        ctx.translate(0, -6);
+        ctx.rotate(angles[f] + droop * 0.4);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(3, -9, 0, -16 * (0.75 + 0.25 * t));
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else {
+      const blossomColor = isHealthy ? "#ff7e9d" : "#786875";
+      const centerColor = isHealthy ? "#f6d365" : "#9ca3af";
+      ctx.fillStyle = blossomColor;
+      for (let p = 0; p < 5; p += 1) {
+        const angle = (p * Math.PI * 2) / 5;
+        ctx.beginPath();
+        ctx.arc(
+          Math.cos(angle) * 6.5 * (0.75 + 0.25 * t),
+          -12 + Math.sin(angle) * 6.5 * (0.75 + 0.25 * t),
+          4.2,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+      ctx.fillStyle = centerColor;
+      ctx.beginPath();
+      ctx.arc(0, -12, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Interaction prompt above nearest damaged plant
+    if (nearestDamaged && nearestDamaged.id === plant.id) {
+      const canRestore = game.magicEnergy >= plant.energyCost;
+      const label = canRestore
+        ? `Space / Magic: Restore (${plant.energyCost} Energy)`
+        : `Need ${plant.energyCost} Energy`;
+      ctx.font = "600 11px 'Segoe UI', sans-serif";
+      const boxW = Math.max(126, ctx.measureText(label).width + 18);
+      ctx.fillStyle = "rgba(10, 26, 20, 0.85)";
+      ctx.beginPath();
+      traceRoundedRect(ctx, -boxW / 2, -46, boxW, 22, 11);
+      ctx.fill();
+      ctx.strokeStyle = canRestore
+        ? "rgba(246, 211, 101, 0.75)"
+        : "rgba(253, 164, 175, 0.75)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = canRestore ? "#f6d365" : "#fda4af";
+      ctx.fillText(label, 0, -31);
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
  * Render glowing collectible magical water droplets.
  * @param {CanvasRenderingContext2D} ctx
  */
@@ -2022,6 +2293,7 @@ function render() {
   if (game.state !== GAME_STATES.TITLE) {
     renderGardenPreview(ctx);
     renderObstacles(ctx);
+    renderPlants(ctx);
     renderWaterDroplets(ctx);
     renderFlightParticles(ctx);
     renderMagicBursts(ctx);

@@ -12,6 +12,7 @@ Darkness and drought have drained the magical energy from an enchanted garden. P
 - **Phase 4:** Fairy Sparkle Flight Trail Particles & Wand Glow Polish with shimmering pixie-dust flight trails, radial wand-cast bursts, iridescent wing shimmer, gentle flight tilt, and pulsing wand starlight.
 - **Phase 5:** Collectible Magical Water Droplets & Energy Counter with glowing bobbing teardrops across Level 1 and Level 2, single-collect collision protection, live HUD Energy counter, aqua burst animations, and floating score popups.
 - **Phase 6:** Collision Detection Engine & Solid Garden Obstacles featuring axis-aligned bounding-box (AABB) collision detection, smooth per-axis obstacle sliding and anti-stuck separation, garden boundary clamping, and decorative rocks, tree trunks, mossy walls, wooden fences, and flowering bushes across both levels.
+- **Phase 7:** Damaged Magical Plants & Plant Restoration featuring wilted Moon Lotus, Starlight Fern, and Crystal Blossom plants, proximity interaction prompts, energy-gated restoration (`Space` / `Magic`), smooth recovery animations, golden-mint restoration bursts, and HUD progress/score updates.
 
 ## Controls
 - **Arrow Keys / WASD:** Move fairy
