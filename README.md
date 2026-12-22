@@ -13,6 +13,7 @@ Darkness and drought have drained the magical energy from an enchanted garden. P
 - **Phase 5:** Collectible Magical Water Droplets & Energy Counter with glowing bobbing teardrops across Level 1 and Level 2, single-collect collision protection, live HUD Energy counter, aqua burst animations, and floating score popups.
 - **Phase 6:** Collision Detection Engine & Solid Garden Obstacles featuring axis-aligned bounding-box (AABB) collision detection, smooth per-axis obstacle sliding and anti-stuck separation, garden boundary clamping, and decorative rocks, tree trunks, mossy walls, wooden fences, and flowering bushes across both levels.
 - **Phase 7:** Damaged Magical Plants & Plant Restoration featuring wilted Moon Lotus, Starlight Fern, and Crystal Blossom plants, proximity interaction prompts, energy-gated restoration (`Space` / `Magic`), smooth recovery animations, golden-mint restoration bursts, and HUD progress/score updates.
+- **Phase 8:** Bloom Animations and Scoring featuring explicit `dormant` / `blooming` / `bloomed` states, smooth petal-opening & floating animations, throttled golden bloom sparkles, and one-time `+50 Full Bloom!` bonus scoring integrated into the HUD.
 
 ## Controls
 - **Arrow Keys / WASD:** Move fairy

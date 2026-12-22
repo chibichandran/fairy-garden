@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 7: Damaged Magical Plants & Plant Restoration
+ * Phase 8: Bloom Animations and Scoring
  */
 
 const CONFIG = {
@@ -29,6 +29,12 @@ const GAME_STATES = {
   PAUSED: "paused",
   LEVEL_COMPLETE: "level_complete",
   GAME_OVER: "game_over",
+};
+
+const BLOOM_STATES = {
+  DORMANT: "dormant",
+  BLOOMING: "blooming",
+  BLOOMED: "bloomed",
 };
 
 const LEVEL_DEFINITIONS = {
@@ -612,8 +618,13 @@ function createLevelPlants(levelNumber) {
       name: item.name,
       energyCost: item.energyCost,
       scoreValue: item.scoreValue,
+      bloomBonus: 50,
       restored: false,
       restoreProgress: 0,
+      bloomState: BLOOM_STATES.DORMANT,
+      bloomProgress: 0,
+      bloomRewarded: false,
+      bloomSparkleTimer: 0,
       phase: i * 1.1,
     });
   }
@@ -1103,6 +1114,9 @@ function tryRestoreNearbyPlant() {
   }
 
   plant.restored = true;
+  plant.bloomState = BLOOM_STATES.BLOOMING;
+  plant.bloomProgress = 0;
+  plant.bloomSparkleTimer = 0;
   game.magicEnergy -= plant.energyCost;
   game.plantsRestored += 1;
   game.score += plant.scoreValue;
@@ -1126,15 +1140,69 @@ function tryRestoreNearbyPlant() {
 }
 
 /**
- * Smoothly animate plant recovery transitions.
+ * Smoothly animate plant recovery, petal blooming, and one-time bloom scoring.
  * @param {number} dt
  */
 function updatePlants(dt) {
+  let scoreUpdated = false;
+
   for (let i = 0; i < game.plants.length; i += 1) {
     const plant = game.plants[i];
-    if (plant.restored && plant.restoreProgress < 1) {
+    if (!plant.restored) continue;
+
+    if (plant.restoreProgress < 1) {
       plant.restoreProgress = Math.min(1, plant.restoreProgress + dt * 1.4);
     }
+
+    if (plant.bloomState === BLOOM_STATES.BLOOMING) {
+      plant.bloomProgress = Math.min(1, plant.bloomProgress + dt * 1.15);
+      plant.bloomSparkleTimer += dt;
+
+      if (plant.bloomSparkleTimer >= 0.16) {
+        plant.bloomSparkleTimer = 0;
+        spawnFlightSparkle(
+          plant.x + (Math.random() - 0.5) * 24,
+          plant.y - 10 + (Math.random() - 0.5) * 10,
+          {
+            vx: (Math.random() - 0.5) * 22,
+            vy: -18 - Math.random() * 16,
+            size: 2.0 + Math.random() * 1.5,
+            duration: 0.55,
+            color: "#f6d365",
+          }
+        );
+      }
+
+      if (plant.bloomProgress >= 1) {
+        plant.bloomProgress = 1;
+        plant.bloomState = BLOOM_STATES.BLOOMED;
+
+        if (!plant.bloomRewarded) {
+          plant.bloomRewarded = true;
+          game.score += plant.bloomBonus;
+          scoreUpdated = true;
+
+          spawnMagicBurst(plant.x, plant.y - 10, {
+            duration: 0.55,
+            maxRadius: 42,
+            strokeRgb: "246, 211, 101",
+            fillRgb: "216, 180, 254",
+            particleCount: 8,
+            particleColor: "#fef08a",
+          });
+          spawnFloatingEffect(
+            plant.x,
+            plant.y - 34,
+            `+${plant.bloomBonus} Full Bloom!`,
+            "#f6d365"
+          );
+        }
+      }
+    }
+  }
+
+  if (scoreUpdated) {
+    syncUI();
   }
 }
 
@@ -1879,12 +1947,17 @@ function renderPlants(ctx) {
   for (let i = 0; i < game.plants.length; i += 1) {
     const plant = game.plants[i];
     const t = plant.restoreProgress;
+    const b = plant.bloomProgress;
     const isHealthy = plant.restored;
+    const isBloomed = plant.bloomState === BLOOM_STATES.BLOOMED;
     const pulse = 0.65 + 0.35 * Math.sin(game.elapsedTime * 3.2 + plant.phase);
     const droop = (1 - t) * 0.28;
+    const bloomScale = 0.92 + 0.08 * b + (isBloomed ? Math.sin(game.elapsedTime * 2.2 + plant.phase) * 0.03 : 0);
+    const floatY = isBloomed ? Math.sin(game.elapsedTime * 2.6 + plant.phase) * 1.8 : 0;
 
     ctx.save();
-    ctx.translate(plant.x, plant.y);
+    ctx.translate(plant.x, plant.y + floatY);
+    ctx.scale(bloomScale, bloomScale);
 
     // Ground shadow
     ctx.fillStyle = "rgba(7, 16, 14, 0.38)";
@@ -1892,11 +1965,14 @@ function renderPlants(ctx) {
     ctx.ellipse(0, 14, 18, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Healthy magical aura
+    // Healthy & full-bloom magical aura
     if (t > 0.05) {
-      const auraRadius = (26 + pulse * 8) * t;
+      const auraRadius = (26 + pulse * 8 + (isBloomed ? 8 : 0)) * Math.max(t, b);
       const aura = ctx.createRadialGradient(0, -4, 3, 0, -4, auraRadius);
       aura.addColorStop(0, `rgba(126, 242, 194, ${(0.42 * t).toFixed(3)})`);
+      if (isBloomed) {
+        aura.addColorStop(0.55, "rgba(246, 211, 101, 0.22)");
+      }
       aura.addColorStop(1, "rgba(126, 242, 194, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
@@ -1934,46 +2010,50 @@ function renderPlants(ctx) {
     ctx.ellipse(8, 3, 7, 3.2, 0.5 + droop, 0, Math.PI * 2);
     ctx.fill();
 
-    // Plant head by type
+    // Plant head by type with smooth petal-opening bloom animation
     if (plant.type === "lotus") {
       const petalColor = isHealthy ? "#67e8f9" : "#7c6f78";
       const coreColor = isHealthy ? "#fef08a" : "#9ca3af";
+      const spread = 4.5 + 4 * b;
       for (let p = -1; p <= 1; p += 1) {
         ctx.fillStyle = petalColor;
         ctx.beginPath();
-        ctx.ellipse(p * 7, -12, 6, 10 * (0.72 + 0.28 * t), p * 0.35, 0, Math.PI * 2);
+        ctx.ellipse(p * spread, -12, 6, 10 * (0.72 + 0.28 * b), p * (0.2 + 0.22 * b), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.fillStyle = coreColor;
       ctx.beginPath();
-      ctx.arc(0, -13, 4.5, 0, Math.PI * 2);
+      ctx.arc(0, -13, 4 + 1.2 * b, 0, Math.PI * 2);
       ctx.fill();
     } else if (plant.type === "fern") {
       const frondColor = isHealthy ? "#7ef2c2" : "#6d655e";
       ctx.strokeStyle = frondColor;
       ctx.lineWidth = 2.4;
-      const angles = [-0.65, -0.22, 0.22, 0.65];
+      const spread = 0.65 + 0.35 * b;
+      const angles = [-0.65 * spread, -0.22 * spread, 0.22 * spread, 0.65 * spread];
       for (let f = 0; f < angles.length; f += 1) {
         ctx.save();
         ctx.translate(0, -6);
         ctx.rotate(angles[f] + droop * 0.4);
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.quadraticCurveTo(3, -9, 0, -16 * (0.75 + 0.25 * t));
+        ctx.quadraticCurveTo(3, -9, 0, -16 * (0.75 + 0.25 * b));
         ctx.stroke();
         ctx.restore();
       }
     } else {
       const blossomColor = isHealthy ? "#ff7e9d" : "#786875";
       const centerColor = isHealthy ? "#f6d365" : "#9ca3af";
+      const petalRadius = 5 + 3 * b;
+      const rotOffset = b * 0.35;
       ctx.fillStyle = blossomColor;
       for (let p = 0; p < 5; p += 1) {
-        const angle = (p * Math.PI * 2) / 5;
+        const angle = (p * Math.PI * 2) / 5 + rotOffset;
         ctx.beginPath();
         ctx.arc(
-          Math.cos(angle) * 6.5 * (0.75 + 0.25 * t),
-          -12 + Math.sin(angle) * 6.5 * (0.75 + 0.25 * t),
-          4.2,
+          Math.cos(angle) * petalRadius,
+          -12 + Math.sin(angle) * petalRadius,
+          3.8 + 0.9 * b,
           0,
           Math.PI * 2
         );
@@ -1981,7 +2061,7 @@ function renderPlants(ctx) {
       }
       ctx.fillStyle = centerColor;
       ctx.beginPath();
-      ctx.arc(0, -12, 3.6, 0, Math.PI * 2);
+      ctx.arc(0, -12, 3.2 + 0.8 * b, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
