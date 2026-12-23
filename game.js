@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 9: Puzzles, Levels, Objectives & Final Polish
+ * Phase 10: Complete Level 1 – Fairy Garden Training
  */
 
 const CONFIG = {
@@ -342,6 +342,8 @@ function cacheDOMElements() {
     "levelCompleteMessage",
     "completeScoreValue",
     "completePlantsValue",
+    "completeDropletsValue",
+    "completePuzzleValue",
     "nextLevelBtn",
     "completeReplayBtn",
     "completeMenuBtn",
@@ -441,6 +443,17 @@ function syncUI() {
   }
   if (ui.completePlantsValue) {
     ui.completePlantsValue.textContent = `${game.plantsRestored} / ${game.totalPlants}`;
+  }
+  if (ui.completeDropletsValue) {
+    const collectedDroplets = game.droplets.filter((d) => d.collected).length;
+    ui.completeDropletsValue.textContent = `${collectedDroplets} / ${game.droplets.length}`;
+  }
+  if (ui.completePuzzleValue) {
+    const totalCrystals = game.puzzle ? game.puzzle.crystals.length : 0;
+    ui.completePuzzleValue.textContent =
+      game.puzzle && game.puzzle.completed
+        ? `Solved (${totalCrystals}/${totalCrystals})`
+        : `${game.puzzle ? game.puzzle.nextIndex : 0}/${totalCrystals}`;
   }
   const hasNext = Boolean(LEVEL_DEFINITIONS[game.currentLevel + 1]);
   if (ui.levelCompleteTitle) {
@@ -1862,13 +1875,13 @@ function renderGardenPreview(ctx) {
   ctx.stroke();
 
   const levelDef = LEVEL_DEFINITIONS[game.currentLevel] || LEVEL_DEFINITIONS[1];
+  const bannerText =
+    levelDef.id === 1
+      ? "Training: Collect droplets, restore 3 plants & activate crystals 1 → 2 (Space / Magic)"
+      : `Level ${levelDef.id}: ${levelDef.name}  •  Restore 5 plants & crystals 1 → 2 → 3`;
   ctx.fillStyle = "#f6d365";
   ctx.font = "600 13px 'Segoe UI', sans-serif";
-  ctx.fillText(
-    `Level ${levelDef.id}: ${levelDef.name}  •  Move: Arrows / WASD  •  Magic: Space`,
-    CONFIG.CANVAS_WIDTH / 2,
-    86
-  );
+  ctx.fillText(bannerText, CONFIG.CANVAS_WIDTH / 2, 86);
 
   ctx.restore();
 }
