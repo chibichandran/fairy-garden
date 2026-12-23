@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 18: Best Score Persistence & End-to-End Polish
+ * Phase 19: Golden Firefly Bonus & Visual Polish
  */
 
 const CONFIG = {
@@ -328,6 +328,7 @@ const game = {
   plants: [],
   puzzle: null,
   droplets: [],
+  goldenFirefly: null,
   magicBursts: [],
   flightParticles: [],
   floatingEffects: [],
@@ -902,6 +903,21 @@ function createLevelThornWisps(levelNumber) {
 }
 
 /**
+ * Create a rare drifting golden firefly that grants bonus energy and score.
+ */
+function createGoldenFirefly() {
+  return {
+    x: 480,
+    y: 125,
+    baseY: 125,
+    radius: 11,
+    active: true,
+    respawnTimer: 0,
+    phase: 0,
+  };
+}
+
+/**
  * Start or restart a given level.
  * @param {number} levelNumber
  * @param {object} options
@@ -929,6 +945,7 @@ function startLevel(levelNumber, options = {}) {
   game.plants = createLevelPlants(def.id);
   game.puzzle = createLevelPuzzle(def.id);
   game.droplets = createLevelDroplets(def.id);
+  game.goldenFirefly = createGoldenFirefly();
   game.magicBursts = [];
   game.flightParticles = [];
   game.floatingEffects = [];
@@ -952,6 +969,7 @@ function returnToTitle() {
   game.plants = [];
   game.puzzle = null;
   game.droplets = [];
+  game.goldenFirefly = null;
   game.flightParticles = [];
   game.magicBursts = [];
   game.floatingEffects = [];
@@ -1839,6 +1857,52 @@ function updateThornWisps(dt) {
 }
 
 /**
+ * Update the rare drifting golden firefly and handle fairy collection.
+ * @param {number} dt
+ */
+function updateGoldenFirefly(dt) {
+  const f = game.goldenFirefly;
+  const { player } = game;
+  if (!f) return;
+
+  if (!f.active) {
+    f.respawnTimer -= dt;
+    if (f.respawnTimer <= 0) {
+      f.active = true;
+      f.phase = 0;
+    }
+    return;
+  }
+
+  f.phase += dt;
+  f.x = 480 + Math.sin(f.phase * 0.65) * 260;
+  f.y = f.baseY + Math.sin(f.phase * 2.1) * 34;
+
+  if (!player) return;
+  const dx = player.x - f.x;
+  const dy = player.y - f.y;
+  const hitDist = player.radius + f.radius + 4;
+  if (dx * dx + dy * dy <= hitDist * hitDist) {
+    f.active = false;
+    f.respawnTimer = 18;
+    game.magicEnergy += 1;
+    game.score += 75;
+    game.scoreBreakdown.droplets += 75;
+    playSoundEffect("bloom");
+    spawnMagicBurst(f.x, f.y, {
+      duration: 0.55,
+      maxRadius: 44,
+      strokeRgb: "246, 211, 101",
+      fillRgb: "254, 240, 138",
+      particleCount: 12,
+      particleColor: "#fef08a",
+    });
+    spawnFloatingEffect(f.x, f.y - 16, "+1 Energy  +75 Starlight!", "#f6d365");
+    syncUI();
+  }
+}
+
+/**
  * Update game state for the current frame.
  * @param {number} dt - Delta time in seconds since the last frame.
  */
@@ -1865,6 +1929,7 @@ function update(dt) {
     updateMovingBlockers(dt);
     updateThornWisps(dt);
     updateDroplets();
+    updateGoldenFirefly(dt);
     updatePlants(dt);
     if (ui.mobileInteractBtn && game.touchControlsEnabled) {
       syncUI();
@@ -2837,6 +2902,33 @@ function renderWaterDroplets(ctx) {
 }
 
 /**
+ * Render the rare drifting golden firefly bonus.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderGoldenFirefly(ctx) {
+  const f = game.goldenFirefly;
+  if (!f || !f.active) return;
+
+  const pulse = 0.7 + 0.3 * Math.sin(game.elapsedTime * 7);
+  ctx.save();
+  ctx.translate(f.x, f.y);
+
+  const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 22 + pulse * 6);
+  aura.addColorStop(0, "rgba(254, 240, 138, 0.75)");
+  aura.addColorStop(1, "rgba(246, 211, 101, 0)");
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, 22 + pulse * 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#fef08a";
+  ctx.beginPath();
+  ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
  * Render fairy flight trail sparkles behind the fairy.
  * @param {CanvasRenderingContext2D} ctx
  */
@@ -3130,6 +3222,7 @@ function render() {
     renderPuzzle(ctx);
     renderPlants(ctx);
     renderWaterDroplets(ctx);
+    renderGoldenFirefly(ctx);
     renderThornWisps(ctx);
     renderFlightParticles(ctx);
     renderMagicBursts(ctx);

@@ -24,6 +24,7 @@ Darkness and drought have drained the magical energy from an enchanted garden. P
 - **Phase 16:** Synthesized Web Audio Chimes & HUD Mute Toggle adding zero-dependency Web Audio sound effects (`droplet`, `restore`, `bloom`, `crystal`, `error`, `hit`, `win`, `lose`) and a live **Sound / Muted** HUD button.
 - **Phase 17:** Mobile/Desktop Ergonomics adding automatic pause when switching browser tabs (`visibilitychange`) and a contextual **Magic / Restore / Crystal** glow indicator on the mobile interact button.
 - **Phase 18:** Persistent Best Score (`localStorage` with safe fallback) displayed on the Title Screen and updated automatically on level completion, plus full end-to-end playthrough verification.
+- **Phase 19:** Golden Firefly Bonus & Visual Polish adding a rare drifting golden firefly that grants `+1 Energy` and `+75 Starlight!` with a golden burst and chime.
 
 ## Controls
 - **Arrow Keys / WASD:** Move fairy
