@@ -23,6 +23,7 @@ Darkness and drought have drained the magical energy from an enchanted garden. P
 - **Phase 15:** Complete Level 2 – Magical Garden Challenge with full 5-plant, 3-crystal, 9-droplet, moving-blocker, and thorn-wisp integration, time-bonus scoring, and `Enchanted Victory!` completion flow.
 - **Phase 16:** Synthesized Web Audio Chimes & HUD Mute Toggle adding zero-dependency Web Audio sound effects (`droplet`, `restore`, `bloom`, `crystal`, `error`, `hit`, `win`, `lose`) and a live **Sound / Muted** HUD button.
 - **Phase 17:** Mobile/Desktop Ergonomics adding automatic pause when switching browser tabs (`visibilitychange`) and a contextual **Magic / Restore / Crystal** glow indicator on the mobile interact button.
+- **Phase 18:** Persistent Best Score (`localStorage` with safe fallback) displayed on the Title Screen and updated automatically on level completion, plus full end-to-end playthrough verification.
 
 ## Controls
 - **Arrow Keys / WASD:** Move fairy

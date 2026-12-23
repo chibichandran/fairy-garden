@@ -219,11 +219,23 @@ body {
 }
 
 .title-tagline {
-  margin: 10px auto 16px;
+  margin: 10px auto 10px;
   max-width: 490px;
   font-size: 0.9rem;
   line-height: 1.45;
   color: var(--text-muted);
+}
+
+.best-score-badge {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(246, 211, 101, 0.14);
+  border: 1px solid rgba(246, 211, 101, 0.45);
+  color: var(--accent-gold);
+  font-size: 0.82rem;
+  font-weight: 700;
 }
 
 .panel-heading {

@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 17: Mobile/Desktop Ergonomics & Auto-Pause
+ * Phase 18: Best Score Persistence & End-to-End Polish
  */
 
 const CONFIG = {
@@ -304,6 +304,7 @@ const game = {
   currentLevel: 1,
   selectedLevel: 1,
   unlockedLevel: 1,
+  bestScore: 0,
   score: 0,
   scoreBreakdown: {
     droplets: 0,
@@ -395,6 +396,7 @@ function cacheDOMElements() {
     "titleScreen",
     "selectLevel1Btn",
     "selectLevel2Btn",
+    "titleBestScore",
     "startGameBtn",
     "instructionsBtn",
     "instructionsPanel",
@@ -483,6 +485,9 @@ function syncUI() {
   }
   if (ui.hudScoreValue) {
     ui.hudScoreValue.textContent = String(game.score);
+  }
+  if (ui.titleBestScore) {
+    ui.titleBestScore.textContent = `Best Score: ${game.bestScore}`;
   }
   if (ui.hudPlantsValue) {
     ui.hudPlantsValue.textContent = `${game.plantsRestored} / ${game.totalPlants}`;
@@ -588,6 +593,34 @@ function syncUI() {
       game.puzzle && game.puzzle.completed
         ? `Solved (${totalCrystals}/${totalCrystals})`
         : `${game.puzzle ? game.puzzle.nextIndex : 0} / ${totalCrystals}`;
+  }
+}
+
+/**
+ * Load and save best score safely via localStorage.
+ */
+function loadBestScore() {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const saved = Number(window.localStorage.getItem("fairyGardenBestScore") || 0);
+      if (Number.isFinite(saved) && saved > 0) {
+        game.bestScore = saved;
+      }
+    }
+  } catch (_err) {
+    // Ignore storage errors
+  }
+}
+
+function updateBestScore() {
+  if (game.score <= game.bestScore) return;
+  game.bestScore = game.score;
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem("fairyGardenBestScore", String(game.bestScore));
+    }
+  } catch (_err) {
+    // Ignore storage errors
   }
 }
 
@@ -1506,6 +1539,7 @@ function checkLevelObjectives() {
     }
     game.unlockedLevel = Math.max(game.unlockedLevel, game.currentLevel + 1);
     game.state = GAME_STATES.LEVEL_COMPLETE;
+    updateBestScore();
     playSoundEffect("win");
     resetInputState();
     syncUI();
@@ -3151,6 +3185,7 @@ function initGame() {
   game.lastTimestamp = 0;
 
   cacheDOMElements();
+  loadBestScore();
   bindUIEvents();
   selectLevel(1);
   syncUI();
