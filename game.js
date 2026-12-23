@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 14: Moving Blockers & Patrolling Thorn-Wisps for Level 2
+ * Phase 15: Complete Level 2 – Magical Garden Challenge
  */
 
 const CONFIG = {
@@ -2133,7 +2133,7 @@ function renderGardenPreview(ctx) {
   const bannerText =
     levelDef.id === 1
       ? "Training: Collect droplets, restore 3 plants & activate crystals 1 → 2 (Space / Magic)"
-      : `Level ${levelDef.id}: ${levelDef.name}  •  Restore 5 plants & crystals 1 → 2 → 3`;
+      : "Challenge: Restore 5 plants & crystals 1 → 2 → 3 before 00:00! Avoid Thorn-Wisps!";
   ctx.fillStyle = "#f6d365";
   ctx.font = "600 13px 'Segoe UI', sans-serif";
   ctx.fillText(bannerText, CONFIG.CANVAS_WIDTH / 2, 86);

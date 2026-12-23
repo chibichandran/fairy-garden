@@ -20,6 +20,7 @@ Darkness and drought have drained the magical energy from an enchanted garden. P
 - **Phase 12:** Countdown Timer System for Level 2 with a 90-second timer, pause/restart synchronization, pulsing glowing rose low-time warning (`<= 15s`), and automatic Game Over at `00:00`.
 - **Phase 13:** Automatic Win/Lose Detection & Result Screen Statistics displaying Score, Plants, Droplets, Puzzle, and Time Remaining on Victory and Game Over screens with single-trigger protection.
 - **Phase 14:** Moving Blockers & Patrolling Thorn-Wisps for Level 2 adding smooth patrolling hedge blockers, thorn-wisp enemies with knockback & `-3s` time penalty feedback, and clean resets on Restart.
+- **Phase 15:** Complete Level 2 – Magical Garden Challenge with full 5-plant, 3-crystal, 9-droplet, moving-blocker, and thorn-wisp integration, time-bonus scoring, and `Enchanted Victory!` completion flow.
 
 ## Controls
 - **Arrow Keys / WASD:** Move fairy
