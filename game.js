@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 13: Automatic Win/Lose Detection & Result Screen Statistics
+ * Phase 14: Moving Blockers & Patrolling Thorn-Wisps for Level 2
  */
 
 const CONFIG = {
@@ -243,6 +243,60 @@ const PUZZLE_LAYOUTS = {
   },
 };
 
+const MOVING_BLOCKER_LAYOUTS = {
+  1: [],
+  2: [
+    {
+      x: 245,
+      y: 165,
+      width: 56,
+      height: 28,
+      startX: 245,
+      endX: 335,
+      startY: 165,
+      endY: 165,
+      speed: 55,
+    },
+    {
+      x: 595,
+      y: 235,
+      width: 28,
+      height: 56,
+      startX: 595,
+      endX: 595,
+      startY: 205,
+      endY: 315,
+      speed: 62,
+    },
+  ],
+};
+
+const THORN_WISP_LAYOUTS = {
+  1: [],
+  2: [
+    {
+      x: 340,
+      y: 230,
+      radius: 15,
+      startX: 340,
+      endX: 485,
+      startY: 230,
+      endY: 230,
+      speed: 88,
+    },
+    {
+      x: 720,
+      y: 235,
+      radius: 15,
+      startX: 720,
+      endX: 720,
+      startY: 215,
+      endY: 365,
+      speed: 82,
+    },
+  ],
+};
+
 const game = {
   canvas: null,
   ctx: null,
@@ -268,6 +322,8 @@ const game = {
   ambientSparkles: [],
   player: null,
   obstacles: [],
+  movingBlockers: [],
+  thornWisps: [],
   plants: [],
   puzzle: null,
   droplets: [],
@@ -552,6 +608,7 @@ function createFairyPlayer() {
     wingPhase: 0,
     trailTimer: 0,
     castCooldown: 0,
+    hitCooldown: 0,
     isMoving: false,
   };
 }
@@ -742,6 +799,57 @@ function createLevelPuzzle(levelNumber) {
 }
 
 /**
+ * Build moving blockers for Level 2 (empty in Level 1).
+ */
+function createLevelMovingBlockers(levelNumber) {
+  const layout = MOVING_BLOCKER_LAYOUTS[levelNumber] || [];
+  const blockers = [];
+  for (let i = 0; i < layout.length; i += 1) {
+    const b = layout[i];
+    blockers.push({
+      id: i + 1,
+      x: b.x,
+      y: b.y,
+      width: b.width,
+      height: b.height,
+      startX: b.startX,
+      endX: b.endX,
+      startY: b.startY,
+      endY: b.endY,
+      speed: b.speed,
+      dir: 1,
+      solid: true,
+    });
+  }
+  return blockers;
+}
+
+/**
+ * Build patrolling thorn-wisp enemies for Level 2 (empty in Level 1).
+ */
+function createLevelThornWisps(levelNumber) {
+  const layout = THORN_WISP_LAYOUTS[levelNumber] || [];
+  const wisps = [];
+  for (let i = 0; i < layout.length; i += 1) {
+    const w = layout[i];
+    wisps.push({
+      id: i + 1,
+      x: w.x,
+      y: w.y,
+      radius: w.radius,
+      startX: w.startX,
+      endX: w.endX,
+      startY: w.startY,
+      endY: w.endY,
+      speed: w.speed,
+      dir: 1,
+      phase: i * 1.7,
+    });
+  }
+  return wisps;
+}
+
+/**
  * Start or restart a given level.
  * @param {number} levelNumber
  * @param {object} options
@@ -764,6 +872,8 @@ function startLevel(levelNumber, options = {}) {
   game.timeRemaining = def.timeLimit;
   game.player = createFairyPlayer();
   game.obstacles = createLevelObstacles(def.id);
+  game.movingBlockers = createLevelMovingBlockers(def.id);
+  game.thornWisps = createLevelThornWisps(def.id);
   game.plants = createLevelPlants(def.id);
   game.puzzle = createLevelPuzzle(def.id);
   game.droplets = createLevelDroplets(def.id);
@@ -785,6 +895,8 @@ function returnToTitle() {
   game.state = GAME_STATES.TITLE;
   game.instructionsOpen = false;
   game.obstacles = [];
+  game.movingBlockers = [];
+  game.thornWisps = [];
   game.plants = [];
   game.puzzle = null;
   game.droplets = [];
@@ -1154,7 +1266,8 @@ function updatePlayer(dt) {
   const dx = moveX * player.speed * dt;
   const dy = moveY * player.speed * dt;
 
-  movePlayerWithCollisions(player, dx, dy, game.obstacles);
+  const allSolidObstacles = game.obstacles.concat(game.movingBlockers);
+  movePlayerWithCollisions(player, dx, dy, allSolidObstacles);
 
   const actualDx = player.x - prevX;
   const actualDy = player.y - prevY;
@@ -1182,6 +1295,9 @@ function updatePlayer(dt) {
 
   if (player.castCooldown > 0) {
     player.castCooldown = Math.max(0, player.castCooldown - dt);
+  }
+  if (player.hitCooldown > 0) {
+    player.hitCooldown = Math.max(0, player.hitCooldown - dt);
   }
 
   if (input.interact && player.castCooldown === 0) {
@@ -1511,6 +1627,91 @@ function updateFloatingEffects(dt) {
 }
 
 /**
+ * Move a patrolling entity smoothly back and forth between start and end points.
+ */
+function advancePatrolEntity(entity, dt) {
+  const spanX = entity.endX - entity.startX;
+  const spanY = entity.endY - entity.startY;
+  const dist = Math.hypot(spanX, spanY);
+  if (dist < 0.001) return;
+
+  const step = entity.speed * dt * entity.dir;
+  const ux = spanX / dist;
+  const uy = spanY / dist;
+  entity.x += ux * step;
+  entity.y += uy * step;
+
+  const proj = (entity.x - entity.startX) * ux + (entity.y - entity.startY) * uy;
+  if (proj >= dist) {
+    entity.x = entity.endX;
+    entity.y = entity.endY;
+    entity.dir = -1;
+  } else if (proj <= 0) {
+    entity.x = entity.startX;
+    entity.y = entity.startY;
+    entity.dir = 1;
+  }
+}
+
+/**
+ * Update Level 2 moving blockers and keep the fairy outside them.
+ * @param {number} dt
+ */
+function updateMovingBlockers(dt) {
+  if (!game.movingBlockers.length) return;
+  for (let i = 0; i < game.movingBlockers.length; i += 1) {
+    advancePatrolEntity(game.movingBlockers[i], dt);
+  }
+  if (game.player) {
+    separateFromObstacles(game.player, game.movingBlockers);
+    clampPlayerToGardenBounds(game.player);
+  }
+}
+
+/**
+ * Update Level 2 patrolling thorn-wisps and handle fairy contact feedback.
+ * @param {number} dt
+ */
+function updateThornWisps(dt) {
+  const { player, thornWisps } = game;
+  if (!thornWisps.length) return;
+
+  for (let i = 0; i < thornWisps.length; i += 1) {
+    const wisp = thornWisps[i];
+    advancePatrolEntity(wisp, dt);
+
+    if (!player || player.hitCooldown > 0) continue;
+
+    const dx = player.x - wisp.x;
+    const dy = player.y - wisp.y;
+    const hitDist = player.radius + wisp.radius - 4;
+    if (dx * dx + dy * dy <= hitDist * hitDist) {
+      player.hitCooldown = 1.1;
+      const dist = Math.hypot(dx, dy) || 1;
+      player.x += (dx / dist) * 26;
+      player.y += (dy / dist) * 26;
+      separateFromObstacles(player, game.obstacles.concat(game.movingBlockers));
+      clampPlayerToGardenBounds(player);
+
+      if (game.timeRemaining !== null) {
+        game.timeRemaining = Math.max(0, game.timeRemaining - 3);
+      }
+
+      spawnMagicBurst(player.x, player.y, {
+        duration: 0.45,
+        maxRadius: 36,
+        strokeRgb: "255, 126, 157",
+        fillRgb: "244, 63, 94",
+        particleCount: 10,
+        particleColor: "#ff7e9d",
+      });
+      spawnFloatingEffect(player.x, player.y - 24, "Thorn Hit! -3s", "#fda4af");
+      syncUI();
+    }
+  }
+}
+
+/**
  * Update game state for the current frame.
  * @param {number} dt - Delta time in seconds since the last frame.
  */
@@ -1534,6 +1735,8 @@ function update(dt) {
 
   if (game.state === GAME_STATES.PLAYING) {
     updatePlayer(dt);
+    updateMovingBlockers(dt);
+    updateThornWisps(dt);
     updateDroplets();
     updatePlants(dt);
 
@@ -2703,6 +2906,82 @@ function renderFairy(ctx, player) {
 }
 
 /**
+ * Render Level 2 moving thorny hedge blockers.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderMovingBlockers(ctx) {
+  for (let i = 0; i < game.movingBlockers.length; i += 1) {
+    const b = game.movingBlockers[i];
+    ctx.save();
+    ctx.fillStyle = "rgba(7, 16, 14, 0.45)";
+    ctx.beginPath();
+    traceRoundedRect(ctx, b.x + 2, b.y + 4, b.width, b.height, 8);
+    ctx.fill();
+
+    const grad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.height);
+    grad.addColorStop(0, "#4c1d95");
+    grad.addColorStop(1, "#2e1065");
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = "rgba(216, 180, 254, 0.65)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    traceRoundedRect(ctx, b.x, b.y, b.width, b.height, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing thorn spikes
+    ctx.fillStyle = "#f472b6";
+    ctx.beginPath();
+    ctx.arc(b.x + b.width * 0.3, b.y + b.height * 0.5, 3, 0, Math.PI * 2);
+    ctx.arc(b.x + b.width * 0.7, b.y + b.height * 0.5, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+/**
+ * Render Level 2 patrolling thorn-wisp enemies.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderThornWisps(ctx) {
+  for (let i = 0; i < game.thornWisps.length; i += 1) {
+    const w = game.thornWisps[i];
+    const pulse = 0.7 + 0.3 * Math.sin(game.elapsedTime * 5 + w.phase);
+
+    ctx.save();
+    ctx.translate(w.x, w.y);
+
+    const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, 24 + pulse * 5);
+    aura.addColorStop(0, "rgba(255, 126, 157, 0.55)");
+    aura.addColorStop(1, "rgba(244, 63, 94, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 24 + pulse * 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spiky outer ring
+    ctx.fillStyle = "#be185d";
+    ctx.beginPath();
+    for (let s = 0; s < 6; s += 1) {
+      const angle = (s * Math.PI * 2) / 6 + game.elapsedTime * 2.5;
+      ctx.lineTo(Math.cos(angle) * (w.radius + 3), Math.sin(angle) * (w.radius + 3));
+      const midAngle = angle + Math.PI / 6;
+      ctx.lineTo(Math.cos(midAngle) * (w.radius - 4), Math.sin(midAngle) * (w.radius - 4));
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner core
+    ctx.fillStyle = "#fda4af";
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
+/**
  * Render the current frame onto the canvas.
  */
 function render() {
@@ -2716,9 +2995,11 @@ function render() {
   if (game.state !== GAME_STATES.TITLE) {
     renderGardenPreview(ctx);
     renderObstacles(ctx);
+    renderMovingBlockers(ctx);
     renderPuzzle(ctx);
     renderPlants(ctx);
     renderWaterDroplets(ctx);
+    renderThornWisps(ctx);
     renderFlightParticles(ctx);
     renderMagicBursts(ctx);
     renderFairy(ctx, game.player);
