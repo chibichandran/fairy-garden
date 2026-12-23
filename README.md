@@ -17,6 +17,7 @@ Darkness and drought have drained the magical energy from an enchanted garden. P
 - **Phase 9:** Puzzles, Levels, Objectives & Polish featuring interactive Crystal Sequence Puzzles (`1 -> 2` in Level 1, `1 -> 2 -> 3` in Level 2), HUD Puzzle progress, Level 2 countdown timer with low-time warning & Game Over detection, automatic Level Complete detection with score preservation into Next Level, and full regression testing.
 - **Phase 10:** Complete Level 1 – Fairy Garden Training with beginner-friendly introductory objective guidance, full 3-plant + 2-crystal completion flow, and expanded Level Complete summary showing Score, Plants, Droplets, and Puzzle results.
 - **Phase 11:** Full Scoring System tracking per-category score breakdowns (`Droplets`, `Plants`, `Bloom`, `Puzzle`, `Time`) displayed on the Level Complete screen, with score preservation into Level 2 and clean resets on Restart.
+- **Phase 12:** Countdown Timer System for Level 2 with a 90-second timer, pause/restart synchronization, pulsing glowing rose low-time warning (`<= 15s`), and automatic Game Over at `00:00`.
 
 ## Controls
 - **Arrow Keys / WASD:** Move fairy
