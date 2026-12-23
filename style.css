@@ -563,6 +563,11 @@ body {
   background: radial-gradient(circle, rgba(246, 211, 101, 0.58), rgba(22, 58, 43, 0.92));
 }
 
+.interact-btn.is-ready {
+  border-color: var(--accent-mint);
+  box-shadow: 0 0 18px rgba(126, 242, 194, 0.55);
+}
+
 @keyframes floatSlow {
   0%,
   100% {

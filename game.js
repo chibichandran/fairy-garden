@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 16: Synthesized Web Audio Chimes & HUD Mute Toggle
+ * Phase 17: Mobile/Desktop Ergonomics & Auto-Pause
  */
 
 const CONFIG = {
@@ -509,6 +509,19 @@ function syncUI() {
   }
   if (ui.muteBtn) {
     ui.muteBtn.textContent = game.muted ? "Muted" : "Sound";
+  }
+  if (ui.mobileInteractBtn) {
+    const nearPlant =
+      game.state === GAME_STATES.PLAYING ? findNearestDamagedPlant() : null;
+    const nearCrystal =
+      game.state === GAME_STATES.PLAYING ? findNearestCrystal() : null;
+    const canAct = Boolean(nearPlant || nearCrystal);
+    ui.mobileInteractBtn.classList.toggle("is-ready", canAct);
+    ui.mobileInteractBtn.textContent = nearPlant
+      ? "Restore"
+      : nearCrystal
+      ? "Crystal"
+      : "Magic";
   }
 
   if (ui.completeScoreValue) {
@@ -1164,6 +1177,14 @@ function bindUIEvents() {
   });
 
   window.addEventListener("blur", resetInputState);
+
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && game.state === GAME_STATES.PLAYING) {
+        togglePause();
+      }
+    });
+  }
 }
 
 /**
@@ -1811,6 +1832,9 @@ function update(dt) {
     updateThornWisps(dt);
     updateDroplets();
     updatePlants(dt);
+    if (ui.mobileInteractBtn && game.touchControlsEnabled) {
+      syncUI();
+    }
 
     if (game.timeRemaining !== null) {
       const prevSec = Math.ceil(game.timeRemaining);
