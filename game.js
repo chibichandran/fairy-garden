@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 15: Complete Level 2 – Magical Garden Challenge
+ * Phase 16: Synthesized Web Audio Chimes & HUD Mute Toggle
  */
 
 const CONFIG = {
@@ -332,6 +332,8 @@ const game = {
   floatingEffects: [],
   instructionsOpen: false,
   touchControlsEnabled: false,
+  muted: false,
+  audioCtx: null,
   lastStatusNote: "",
 };
 
@@ -386,6 +388,7 @@ function cacheDOMElements() {
     "hudEnergyValue",
     "hudPuzzleValue",
     "hudTimerValue",
+    "muteBtn",
     "touchToggleBtn",
     "pauseBtn",
     "restartBtn",
@@ -503,6 +506,9 @@ function syncUI() {
   if (ui.pauseBtn) {
     ui.pauseBtn.textContent =
       game.state === GAME_STATES.PAUSED ? "Resume" : "Pause";
+  }
+  if (ui.muteBtn) {
+    ui.muteBtn.textContent = game.muted ? "Muted" : "Sound";
   }
 
   if (ui.completeScoreValue) {
@@ -932,6 +938,62 @@ function setInstructionsOpen(isOpen) {
 }
 
 /**
+ * Synthesize lightweight Web Audio chimes without external audio files.
+ */
+function playSoundEffect(type) {
+  if (game.muted || typeof window === "undefined") return;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+
+  try {
+    if (!game.audioCtx) {
+      game.audioCtx = new AudioCtx();
+    }
+    const ctx = game.audioCtx;
+    if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+      ctx.resume();
+    }
+
+    const presets = {
+      droplet: [660, 880],
+      restore: [523, 659, 784],
+      bloom: [880, 1175],
+      crystal: [740, 988],
+      error: [220, 165],
+      hit: [190, 120],
+      win: [523, 659, 784, 1046],
+      lose: [392, 330, 262],
+    };
+    const notes = presets[type] || [523];
+    const now = ctx.currentTime;
+
+    for (let i = 0; i < notes.length; i += 1) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type === "error" || type === "hit" ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(notes[i], now + i * 0.065);
+      gain.gain.setValueAtTime(0.06, now + i * 0.065);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.065);
+      osc.stop(now + i * 0.065 + 0.15);
+    }
+  } catch (_err) {
+    // Ignore audio errors in restricted environments
+  }
+}
+
+/**
+ * Toggle sound effects mute state.
+ */
+function toggleMute() {
+  game.muted = !game.muted;
+  releaseButtonFocus();
+  syncUI();
+}
+
+/**
  * Toggle mobile touch controls visibility during gameplay.
  */
 function toggleTouchControls() {
@@ -998,6 +1060,9 @@ function bindUIEvents() {
     ui.gameOverMenuBtn.addEventListener("click", returnToTitle);
   }
 
+  if (ui.muteBtn) {
+    ui.muteBtn.addEventListener("click", toggleMute);
+  }
   if (ui.touchToggleBtn) {
     ui.touchToggleBtn.addEventListener("click", toggleTouchControls);
   }
@@ -1352,6 +1417,7 @@ function tryActivatePuzzleCrystal() {
     puzzle.nextIndex += 1;
     game.score += 50;
     game.scoreBreakdown.puzzle += 50;
+    playSoundEffect("crystal");
 
     spawnMagicBurst(crystal.x, crystal.y, {
       duration: 0.5,
@@ -1392,6 +1458,7 @@ function tryActivatePuzzleCrystal() {
     puzzle.crystals[i].activated = false;
   }
   puzzle.nextIndex = 0;
+  playSoundEffect("error");
   spawnFloatingEffect(
     crystal.x,
     crystal.y - 24,
@@ -1418,6 +1485,7 @@ function checkLevelObjectives() {
     }
     game.unlockedLevel = Math.max(game.unlockedLevel, game.currentLevel + 1);
     game.state = GAME_STATES.LEVEL_COMPLETE;
+    playSoundEffect("win");
     resetInputState();
     syncUI();
   }
@@ -1474,6 +1542,7 @@ function tryRestoreNearbyPlant() {
   game.plantsRestored += 1;
   game.score += plant.scoreValue;
   game.scoreBreakdown.restoration += plant.scoreValue;
+  playSoundEffect("restore");
 
   spawnMagicBurst(plant.x, plant.y - 6, {
     duration: 0.65,
@@ -1536,6 +1605,7 @@ function updatePlants(dt) {
           game.score += plant.bloomBonus;
           game.scoreBreakdown.bloom += plant.bloomBonus;
           scoreUpdated = true;
+          playSoundEffect("bloom");
 
           spawnMagicBurst(plant.x, plant.y - 10, {
             duration: 0.55,
@@ -1600,6 +1670,7 @@ function updateDroplets() {
       game.magicEnergy += droplet.energyValue;
       game.score += droplet.scoreValue;
       game.scoreBreakdown.droplets += droplet.scoreValue;
+      playSoundEffect("droplet");
       spawnDropletCollectEffect(droplet);
       collectedAny = true;
     }
@@ -1705,6 +1776,7 @@ function updateThornWisps(dt) {
         particleCount: 10,
         particleColor: "#ff7e9d",
       });
+      playSoundEffect("hit");
       spawnFloatingEffect(player.x, player.y - 24, "Thorn Hit! -3s", "#fda4af");
       syncUI();
     }
@@ -1749,6 +1821,7 @@ function update(dt) {
       }
       if (game.timeRemaining <= 0) {
         game.state = GAME_STATES.GAME_OVER;
+        playSoundEffect("lose");
         resetInputState();
         syncUI();
         return;

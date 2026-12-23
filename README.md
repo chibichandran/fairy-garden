@@ -21,6 +21,7 @@ Darkness and drought have drained the magical energy from an enchanted garden. P
 - **Phase 13:** Automatic Win/Lose Detection & Result Screen Statistics displaying Score, Plants, Droplets, Puzzle, and Time Remaining on Victory and Game Over screens with single-trigger protection.
 - **Phase 14:** Moving Blockers & Patrolling Thorn-Wisps for Level 2 adding smooth patrolling hedge blockers, thorn-wisp enemies with knockback & `-3s` time penalty feedback, and clean resets on Restart.
 - **Phase 15:** Complete Level 2 – Magical Garden Challenge with full 5-plant, 3-crystal, 9-droplet, moving-blocker, and thorn-wisp integration, time-bonus scoring, and `Enchanted Victory!` completion flow.
+- **Phase 16:** Synthesized Web Audio Chimes & HUD Mute Toggle adding zero-dependency Web Audio sound effects (`droplet`, `restore`, `bloom`, `crystal`, `error`, `hit`, `win`, `lose`) and a live **Sound / Muted** HUD button.
 
 ## Controls
 - **Arrow Keys / WASD:** Move fairy
