@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 10: Complete Level 1 – Fairy Garden Training
+ * Phase 11: Full Scoring System
  */
 
 const CONFIG = {
@@ -251,6 +251,13 @@ const game = {
   selectedLevel: 1,
   unlockedLevel: 1,
   score: 0,
+  scoreBreakdown: {
+    droplets: 0,
+    restoration: 0,
+    bloom: 0,
+    puzzle: 0,
+    timeBonus: 0,
+  },
   magicEnergy: 0,
   plantsRestored: 0,
   totalPlants: LEVEL_DEFINITIONS[1].totalPlants,
@@ -344,6 +351,7 @@ function cacheDOMElements() {
     "completePlantsValue",
     "completeDropletsValue",
     "completePuzzleValue",
+    "completeScoreBreakdown",
     "nextLevelBtn",
     "completeReplayBtn",
     "completeMenuBtn",
@@ -454,6 +462,19 @@ function syncUI() {
       game.puzzle && game.puzzle.completed
         ? `Solved (${totalCrystals}/${totalCrystals})`
         : `${game.puzzle ? game.puzzle.nextIndex : 0}/${totalCrystals}`;
+  }
+  if (ui.completeScoreBreakdown) {
+    const b = game.scoreBreakdown;
+    const parts = [
+      `Droplets +${b.droplets}`,
+      `Plants +${b.restoration}`,
+      `Bloom +${b.bloom}`,
+      `Puzzle +${b.puzzle}`,
+    ];
+    if (b.timeBonus > 0) {
+      parts.push(`Time +${b.timeBonus}`);
+    }
+    ui.completeScoreBreakdown.textContent = parts.join(" • ");
   }
   const hasNext = Boolean(LEVEL_DEFINITIONS[game.currentLevel + 1]);
   if (ui.levelCompleteTitle) {
@@ -713,6 +734,13 @@ function startLevel(levelNumber, options = {}) {
   game.currentLevel = def.id;
   game.selectedLevel = def.id;
   game.score = options.preserveScore ? game.score : 0;
+  game.scoreBreakdown = {
+    droplets: 0,
+    restoration: 0,
+    bloom: 0,
+    puzzle: 0,
+    timeBonus: 0,
+  };
   game.magicEnergy = 0;
   game.plantsRestored = 0;
   game.totalPlants = def.totalPlants;
@@ -1190,6 +1218,7 @@ function tryActivatePuzzleCrystal() {
     crystal.activated = true;
     puzzle.nextIndex += 1;
     game.score += 50;
+    game.scoreBreakdown.puzzle += 50;
 
     spawnMagicBurst(crystal.x, crystal.y, {
       duration: 0.5,
@@ -1211,6 +1240,7 @@ function tryActivatePuzzleCrystal() {
       if (!puzzle.rewarded) {
         puzzle.rewarded = true;
         game.score += puzzle.bonusScore;
+        game.scoreBreakdown.puzzle += puzzle.bonusScore;
         spawnFloatingEffect(
           crystal.x,
           crystal.y - 44,
@@ -1249,7 +1279,9 @@ function checkLevelObjectives() {
 
   if (allPlantsRestored && puzzleSolved) {
     if (game.timeRemaining !== null && game.timeRemaining > 0) {
-      game.score += Math.ceil(game.timeRemaining) * 5;
+      const timeBonus = Math.ceil(game.timeRemaining) * 5;
+      game.score += timeBonus;
+      game.scoreBreakdown.timeBonus += timeBonus;
     }
     game.unlockedLevel = Math.max(game.unlockedLevel, game.currentLevel + 1);
     game.state = GAME_STATES.LEVEL_COMPLETE;
@@ -1308,6 +1340,7 @@ function tryRestoreNearbyPlant() {
   game.magicEnergy -= plant.energyCost;
   game.plantsRestored += 1;
   game.score += plant.scoreValue;
+  game.scoreBreakdown.restoration += plant.scoreValue;
 
   spawnMagicBurst(plant.x, plant.y - 6, {
     duration: 0.65,
@@ -1368,6 +1401,7 @@ function updatePlants(dt) {
         if (!plant.bloomRewarded) {
           plant.bloomRewarded = true;
           game.score += plant.bloomBonus;
+          game.scoreBreakdown.bloom += plant.bloomBonus;
           scoreUpdated = true;
 
           spawnMagicBurst(plant.x, plant.y - 10, {
@@ -1432,6 +1466,7 @@ function updateDroplets() {
       droplet.collected = true;
       game.magicEnergy += droplet.energyValue;
       game.score += droplet.scoreValue;
+      game.scoreBreakdown.droplets += droplet.scoreValue;
       spawnDropletCollectEffect(droplet);
       collectedAny = true;
     }
