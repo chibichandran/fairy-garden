@@ -2,7 +2,7 @@
 
 /**
  * Fairy Garden – The Magical Plant Rescue
- * Phase 11: Full Scoring System
+ * Phase 13: Automatic Win/Lose Detection & Result Screen Statistics
  */
 
 const CONFIG = {
@@ -351,6 +351,7 @@ function cacheDOMElements() {
     "completePlantsValue",
     "completeDropletsValue",
     "completePuzzleValue",
+    "completeTimeValue",
     "completeScoreBreakdown",
     "nextLevelBtn",
     "completeReplayBtn",
@@ -359,6 +360,8 @@ function cacheDOMElements() {
     "gameOverMessage",
     "gameOverScoreValue",
     "gameOverPlantsValue",
+    "gameOverDropletsValue",
+    "gameOverPuzzleValue",
     "playAgainBtn",
     "gameOverMenuBtn",
     "mobileControls",
@@ -463,6 +466,9 @@ function syncUI() {
         ? `Solved (${totalCrystals}/${totalCrystals})`
         : `${game.puzzle ? game.puzzle.nextIndex : 0}/${totalCrystals}`;
   }
+  if (ui.completeTimeValue) {
+    ui.completeTimeValue.textContent = formatTime(game.timeRemaining);
+  }
   if (ui.completeScoreBreakdown) {
     const b = game.scoreBreakdown;
     const parts = [
@@ -496,6 +502,17 @@ function syncUI() {
   }
   if (ui.gameOverPlantsValue) {
     ui.gameOverPlantsValue.textContent = `${game.plantsRestored} / ${game.totalPlants}`;
+  }
+  if (ui.gameOverDropletsValue) {
+    const collectedDroplets = game.droplets.filter((d) => d.collected).length;
+    ui.gameOverDropletsValue.textContent = `${collectedDroplets} / ${game.droplets.length}`;
+  }
+  if (ui.gameOverPuzzleValue) {
+    const totalCrystals = game.puzzle ? game.puzzle.crystals.length : 0;
+    ui.gameOverPuzzleValue.textContent =
+      game.puzzle && game.puzzle.completed
+        ? `Solved (${totalCrystals}/${totalCrystals})`
+        : `${game.puzzle ? game.puzzle.nextIndex : 0} / ${totalCrystals}`;
   }
 }
 
